@@ -1,0 +1,6 @@
+Aantal opdrachten en facturen Onderhoud 2026
+
+stap 1) dump grootboek Reparatie datum: na 31-12-2025
+Stap 2) alleen 1-LF** regels overhouden. Geen projectfacturen of andere boekingen
+Stap 3) dump inkooporders datum: na 31-12-2025
+Stap 4)

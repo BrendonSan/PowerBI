@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang='nl'>
+<head>
+<meta charset='utf-8'/>
+<meta name='viewport' content='width=device-width, initial-scale=1'/>
+<title>Inkooporders onderhoud - rapport</title>
+<style>
+:root{--bg-page:#f0f2f5;--bg-card:#fff;--accent:#1e5f8a;--accent-light:#2d7ab5;--header-bg:#1e5f8a;--header-fg:#fff;--row-label-bg:#f8f9fa;--border:#dee2e6;--text:#212529;--totaal-bg:#e8f4fc;--striped:#f8fafc;--font-sans:'Segoe UI',system-ui,sans-serif;--radius:8px;--shadow:0 2px 8px rgba(0,0,0,.06);}
+*{box-sizing:border-box;} body{font-family:var(--font-sans);background:var(--bg-page);color:var(--text);line-height:1.5;margin:0;padding:2rem 1rem 3rem;} .dashboard-container{max-width:1200px;margin:0 auto;} h1{font-size:1.75rem;font-weight:700;color:var(--accent);margin:0 0 .5rem;} h2{font-size:1.25rem;font-weight:600;margin:2.5rem 0 1rem;padding-bottom:.35rem;border-bottom:2px solid var(--accent);} h2:first-of-type{margin-top:1.5rem;} hr{border:none;border-top:1px solid var(--border);margin:2rem 0;} .table-wrapper{overflow-x:auto;margin:1rem 0 2rem;border-radius:var(--radius);box-shadow:var(--shadow);background:var(--bg-card);} table.overview-table{width:100%;border-collapse:collapse;font-size:.9rem;min-width:520px;} table.overview-table th,table.overview-table td{padding:.6rem .85rem;text-align:right;border-bottom:1px solid var(--border);} table.overview-table th:first-child,table.overview-table td:first-child{text-align:left;font-weight:600;background:var(--row-label-bg);position:sticky;left:0;z-index:1;min-width:280px;} table.overview-table thead th{background:var(--header-bg);color:var(--header-fg);font-weight:600;} table.overview-table thead th:first-child{border-radius:var(--radius) 0 0 0;} table.overview-table tbody tr:hover{background:var(--striped);} table.overview-table tbody tr:hover td:first-child{background:#eef1f4;} table.overview-table tbody tr:nth-child(even) td{background:rgba(248,250,252,.6);} table.overview-table tbody tr:nth-child(even) td:first-child{background:#eef1f4;} table.overview-table td:last-child{background:var(--totaal-bg);font-weight:600;} table.overview-table tbody tr:nth-child(even) td:last-child{background:#dceef9;} table.overview-table thead th:last-child{background:var(--accent-light);border-radius:0 var(--radius) 0 0;} table.overview-table tbody tr:last-child td:first-child{border-radius:0 0 0 var(--radius);} table.overview-table tbody tr:last-child td:last-child{border-radius:0 0 var(--radius) 0;} table.overview-table tbody tr.sec-flow td{background:#e2e8f0;} table.overview-table tbody tr.sec-flow td:first-child{background:#d4dce8;} table.overview-table tbody tr.sec-flow-start td{border-top:3px solid #1e5f8a;} table.overview-table tbody tr.sec-hist td{background:#e0e0e0;} table.overview-table tbody tr.sec-hist td:first-child{background:#d0d0d0;} table.overview-table tbody tr.sec-hist-start td{border-top:3px solid #546e7a;} table.overview-table tbody tr.sec-prog td{background:#bbdefb;} table.overview-table tbody tr.sec-prog td:first-child{background:#90caf9;} table.overview-table tbody tr.sec-prog-start td{border-top:3px solid #1565c0;} .section-overview{margin-bottom:2rem;} .plotly-graph-div{margin:1rem 0;border-radius:var(--radius);}
+</style>
+</head>
+<body>
+<div class='dashboard-container'>
+<h1>Inkooporders onderhoud – maandrapport</h1>
+<section class='section-overview'><h2 id='overzicht'>Samenvattende tabel voor 2026</h2>
+<div class='table-wrapper'>
+<table class='overview-table'>
+<thead><tr>
+<th></th>
+<th>2026-01</th>
+<th>2026-02</th>
+<th>2026-03</th>
+<th>2026-04</th>
+<th>2026-05</th>
+<th>2026-06</th>
+<th>2026-07</th>
+<th>2026-08</th>
+<th>2026-09</th>
+<th>2026-10</th>
+<th>2026-11</th>
+<th>2026-12</th>
+<th>Totaal</th>
+</tr></thead><tbody>
+<tr>
+<td>Opdrachten Tobias365 2026</td>
+<td>266</td>
+<td>236</td>
+<td>41</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>543</td>
+</tr>
+<tr>
+<td>Gefactureerde inkooporders (grootboek)</td>
+<td>106</td>
+<td>178</td>
+<td>3</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>287</td>
+</tr>
+<tr>
+<td>Gegeven én gefactureerd deze maand</td>
+<td>58</td>
+<td>55</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>113</td>
+</tr>
+<tr>
+<td>Gegeven in andere maanden</td>
+<td>48</td>
+<td>123</td>
+<td>3</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>174</td>
+</tr>
+<tr>
+<td>Kosten gefactureerde inkooporders</td>
+<td>€ 37.271</td>
+<td>€ 58.075</td>
+<td>€ 5.622</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 100.968</td>
+</tr>
+<tr class='sec-flow sec-flow-start'>
+<td>Gem. inkooporders per woning (TOE) 2026</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr class='sec-flow'>
+<td>Herkomst facturen naar maand van opdracht</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class='sec-flow'>
+<td>Totaal inkooporders uit 2026</td>
+<td>60  |  € 14.482</td>
+<td>135  |  € 35.687</td>
+<td>1  |  € 3.672</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>196  |  € 53.841</td>
+</tr>
+<tr class='sec-flow'>
+<td>Inkooporders uit januari 2026</td>
+<td>58  |  € 13.438</td>
+<td>80  |  € 24.575</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>138  |  € 38.013</td>
+</tr>
+<tr class='sec-flow'>
+<td>Inkooporders uit februari 2026</td>
+<td>2  |  € 1.043</td>
+<td>55  |  € 11.113</td>
+<td>1  |  € 3.672</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>58  |  € 15.827</td>
+</tr>
+<tr class='sec-flow'>
+<td>Inkooporders uit overige maanden 2026</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+</tr>
+<tr class='sec-flow'>
+<td>Inkooporders uit 2025</td>
+<td>44  |  € 22.642</td>
+<td>32  |  € 20.160</td>
+<td>2  |  € 1.950</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>78  |  € 44.752</td>
+</tr>
+<tr class='sec-flow'>
+<td>Inkooporders uit december 2025</td>
+<td>21  |  € 9.474</td>
+<td>17  |  € 7.976</td>
+<td>2  |  € 1.950</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>40  |  € 19.401</td>
+</tr>
+<tr class='sec-hist sec-hist-start'>
+<td>Inkooporders uit november 2025</td>
+<td>17  |  € 7.455</td>
+<td>7  |  € 7.237</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>24  |  € 14.692</td>
+</tr>
+<tr class='sec-hist'>
+<td>Inkooporders uit oktober 2025</td>
+<td>4  |  € 4.387</td>
+<td>4  |  € 2.119</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>8  |  € 6.506</td>
+</tr>
+<tr class='sec-hist'>
+<td>Inkooporders uit september 2025</td>
+<td>1  |  € 1.016</td>
+<td>1  |  € 72</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>2  |  € 1.089</td>
+</tr>
+<tr class='sec-hist'>
+<td>Inkooporders uit augustus 2025</td>
+<td>1  |  € 310</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>1  |  € 310</td>
+</tr>
+<tr class='sec-prog sec-prog-start'>
+<td>Inkooporders uit juni 2025</td>
+<td>0  |  € 0</td>
+<td>1  |  € 1.122</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>1  |  € 1.122</td>
+</tr>
+<tr class='sec-prog'>
+<td>Inkooporders uit mei 2025</td>
+<td>0  |  € 0</td>
+<td>2  |  € 1.632</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>2  |  € 1.632</td>
+</tr>
+<tr class='sec-prog'>
+<td>Inkooporders ouder dan 2025</td>
+<td>2  |  € 147</td>
+<td>11  |  € 2.228</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>0  |  € 0</td>
+<td>13  |  € 2.375</td>
+</tr>
+<tr class='sec-prog'>
+<td>Historisch</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr class='sec-prog'>
+<td>Orders 2025 (totaal)</td>
+<td>407</td>
+<td>240</td>
+<td>309</td>
+<td>312</td>
+<td>265</td>
+<td>195</td>
+<td>253</td>
+<td>185</td>
+<td>232</td>
+<td>241</td>
+<td>265</td>
+<td>247</td>
+<td>3151</td>
+</tr>
+<tr class='sec-prog'>
+<td>Kosten inkooporders uit 2025</td>
+<td>€ 93.484</td>
+<td>€ 119.454</td>
+<td>€ 153.376</td>
+<td>€ 193.840</td>
+<td>€ 160.944</td>
+<td>€ 94.338</td>
+<td>€ 115.586</td>
+<td>€ 97.846</td>
+<td>€ 104.093</td>
+<td>€ 68.544</td>
+<td>€ 65.434</td>
+<td>€ 22.224</td>
+<td>€ 1.289.164</td>
+</tr>
+<tr>
+<td>Gem. kosten per opdracht (uit 2025)</td>
+<td>230</td>
+<td>498</td>
+<td>496</td>
+<td>621</td>
+<td>607</td>
+<td>484</td>
+<td>457</td>
+<td>529</td>
+<td>449</td>
+<td>284</td>
+<td>247</td>
+<td>90</td>
+<td>409</td>
+</tr>
+<tr>
+<td>Prognose</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Prognose orders 2026</td>
+<td>363</td>
+<td>173</td>
+<td>262</td>
+<td>289</td>
+<td>220</td>
+<td>179</td>
+<td>215</td>
+<td>153</td>
+<td>203</td>
+<td>222</td>
+<td>246</td>
+<td>223</td>
+<td>2748</td>
+</tr>
+<tr>
+<td>Opdrachten Tobias365 2026</td>
+<td>266</td>
+<td>236</td>
+<td>41</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>543</td>
+</tr>
+<tr>
+<td>Afwijking t.o.v. prognose 2026</td>
+<td>-97</td>
+<td>63</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>-34</td>
+</tr>
+<tr>
+<td>Prognose gem. kosten p/o 2026</td>
+<td>188</td>
+<td>507</td>
+<td>470</td>
+<td>736</td>
+<td>693</td>
+<td>459</td>
+<td>499</td>
+<td>539</td>
+<td>489</td>
+<td>264</td>
+<td>207</td>
+<td>62</td>
+<td>789</td>
+</tr>
+<tr>
+<td>Werkelijk gem. kosten p/o 2026</td>
+<td>352</td>
+<td>326</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>336</td>
+</tr>
+<tr>
+<td>Verschil prog - werk. gem. kosten p/o 2026</td>
+<td>-164</td>
+<td>181</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>454</td>
+</tr>
+<tr>
+<td>Afwijking t.o.v. prognose 2026</td>
+<td>-97</td>
+<td>63</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>-34</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Prognose kosten 2026</td>
+<td>€ 129.994</td>
+<td>€ 166.998</td>
+<td>€ 234.409</td>
+<td>€ 405.150</td>
+<td>€ 290.586</td>
+<td>€ 156.452</td>
+<td>€ 204.175</td>
+<td>€ 157.031</td>
+<td>€ 189.096</td>
+<td>€ 111.814</td>
+<td>€ 97.185</td>
+<td>€ 26.404</td>
+<td>€ 2.169.293</td>
+</tr>
+<tr>
+<td>Bijgestelde prognose kosten 2026</td>
+<td>€ 37.271</td>
+<td>€ 58.075</td>
+<td>€ 74.363</td>
+<td>€ 128.528</td>
+<td>€ 92.184</td>
+<td>€ 49.632</td>
+<td>€ 64.772</td>
+<td>€ 49.816</td>
+<td>€ 59.988</td>
+<td>€ 35.471</td>
+<td>€ 30.831</td>
+<td>€ 8.376</td>
+<td>€ 689.307</td>
+</tr>
+<tr>
+<td>Werkelijk kosten 2026</td>
+<td>€ 37.271</td>
+<td>€ 58.075</td>
+<td>€ 5.622</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 100.968</td>
+</tr>
+<tr>
+<td>Verschil kosten (werkelijk - prognose 2026)</td>
+<td>€ -92.723</td>
+<td>€ -108.922</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ 0</td>
+<td>€ -201.645</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody></table>
+</div></section>
+<hr/>
+<h2>Per maand volgens grootboek (datum)</h2>
+<div>                        <script type="text/javascript">window.PlotlyConfig = {MathJaxConfig: 'local'};</script>
+        <script charset="utf-8" src="https://cdn.plot.ly/plotly-3.3.1.min.js" integrity="sha256-4rD3fugVb/nVJYUv5Ky3v+fYXoouHaBSP20WIJuEiWg=" crossorigin="anonymous"></script>                <div id="5f5da463-8453-4a95-bc53-c9afc2980bb6" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script type="text/javascript">                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("5f5da463-8453-4a95-bc53-c9afc2980bb6")) {                    Plotly.newPlot(                        "5f5da463-8453-4a95-bc53-c9afc2980bb6",                        [{"hovertemplate":"Jaar-maand=%{x}\u003cbr\u003eAantal inkooporders=%{y}\u003cextra\u003e\u003c\u002fextra\u003e","legendgroup":"","marker":{"color":"#636efa","pattern":{"shape":""}},"name":"","orientation":"v","showlegend":false,"textposition":"auto","x":["2026-01","2026-02","2026-03"],"xaxis":"x","y":{"dtype":"i2","bdata":"agCyAAMA"},"yaxis":"y","type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermapbox":[{"type":"scattermapbox","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"mapbox":{"style":"light"}}},"xaxis":{"anchor":"y","domain":[0.0,1.0],"title":{"text":"Jaar-maand"}},"yaxis":{"anchor":"x","domain":[0.0,1.0],"title":{"text":"Aantal inkooporders"}},"legend":{"tracegroupgap":0},"title":{"text":"Aantal inkooporders per maand (grootboek datum)"},"barmode":"relative"},                        {"responsive": true}                    )                };            </script>        </div>
+<div>                            <div id="5d8bcd85-bc9a-4d4f-ac5e-06b4c9902f49" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script type="text/javascript">                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("5d8bcd85-bc9a-4d4f-ac5e-06b4c9902f49")) {                    Plotly.newPlot(                        "5d8bcd85-bc9a-4d4f-ac5e-06b4c9902f49",                        [{"hovertemplate":"Jaar-maand=%{x}\u003cbr\u003eKosten incl. BTW=%{y}\u003cextra\u003e\u003c\u002fextra\u003e","legendgroup":"","marker":{"color":"#636efa","pattern":{"shape":""}},"name":"","orientation":"v","showlegend":false,"textposition":"auto","x":["2026-01","2026-02","2026-03"],"xaxis":"x","y":{"dtype":"f8","bdata":"PgrXo9Ay4kCF61G4ZlvsQKRwPQrX9bVA"},"yaxis":"y","type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermapbox":[{"type":"scattermapbox","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"mapbox":{"style":"light"}}},"xaxis":{"anchor":"y","domain":[0.0,1.0],"title":{"text":"Jaar-maand"}},"yaxis":{"anchor":"x","domain":[0.0,1.0],"title":{"text":"Kosten incl. BTW"}},"legend":{"tracegroupgap":0},"title":{"text":"Totale kosten incl. BTW per maand (grootboek datum)"},"barmode":"relative"},                        {"responsive": true}                    )                };            </script>        </div>
+<h2>Per maand volgens ERP (begindatum)</h2>
+<div>                            <div id="5af01376-e718-470b-9452-f81a46d1a283" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script type="text/javascript">                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("5af01376-e718-470b-9452-f81a46d1a283")) {                    Plotly.newPlot(                        "5af01376-e718-470b-9452-f81a46d1a283",                        [{"hovertemplate":"Jaar-maand=%{x}\u003cbr\u003eAantal inkooporders=%{y}\u003cextra\u003e\u003c\u002fextra\u003e","legendgroup":"","marker":{"color":"#636efa","pattern":{"shape":""}},"name":"","orientation":"v","showlegend":false,"textposition":"auto","x":["2025-05","2025-06","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02"],"xaxis":"x","y":{"dtype":"i2","bdata":"AgABAAEAAgAIABgAKACKADoA"},"yaxis":"y","type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermapbox":[{"type":"scattermapbox","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"mapbox":{"style":"light"}}},"xaxis":{"anchor":"y","domain":[0.0,1.0],"title":{"text":"Jaar-maand"}},"yaxis":{"anchor":"x","domain":[0.0,1.0],"title":{"text":"Aantal inkooporders"}},"legend":{"tracegroupgap":0},"title":{"text":"Aantal inkooporders per maand (ERP begindatum)"},"barmode":"relative"},                        {"responsive": true}                    )                };            </script>        </div>
+<div>                            <div id="29862c48-09c9-4d47-8fdc-46bb7e5d9ba6" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script type="text/javascript">                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("29862c48-09c9-4d47-8fdc-46bb7e5d9ba6")) {                    Plotly.newPlot(                        "29862c48-09c9-4d47-8fdc-46bb7e5d9ba6",                        [{"hovertemplate":"Jaar-maand=%{x}\u003cbr\u003eKosten incl. BTW=%{y}\u003cextra\u003e\u003c\u002fextra\u003e","legendgroup":"","marker":{"color":"#636efa","pattern":{"shape":""}},"name":"","orientation":"v","showlegend":false,"textposition":"auto","x":["2025-05","2025-06","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02"],"xaxis":"x","y":{"dtype":"f8","bdata":"9ihcj8KBmUAAAAAAAIiRQM3MzMzMWHNAzczMzMwCkUBSuB6Fa2q5QOF6FK4nssxA7FG4HiXy0kC4HoXrqY\u002fiQFyPwvWo6c5A"},"yaxis":"y","type":"bar"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermapbox":[{"type":"scattermapbox","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"mapbox":{"style":"light"}}},"xaxis":{"anchor":"y","domain":[0.0,1.0],"title":{"text":"Jaar-maand"}},"yaxis":{"anchor":"x","domain":[0.0,1.0],"title":{"text":"Kosten incl. BTW"}},"legend":{"tracegroupgap":0},"title":{"text":"Totale kosten incl. BTW per maand (op basis van ERP begindatum)"},"barmode":"relative"},                        {"responsive": true}                    )                };            </script>        </div>
+<h2>Relatie tussen ordermaand en betaalmaand</h2>
+<div>                            <div id="5d951a8a-ec44-4c16-9605-b0270cce399d" class="plotly-graph-div" style="height:100%; width:100%;"></div>            <script type="text/javascript">                window.PLOTLYENV=window.PLOTLYENV || {};                                if (document.getElementById("5d951a8a-ec44-4c16-9605-b0270cce399d")) {                    Plotly.newPlot(                        "5d951a8a-ec44-4c16-9605-b0270cce399d",                        [{"coloraxis":"coloraxis","histfunc":"sum","hovertemplate":"Maand geboekt (grootboek)=%{x}\u003cbr\u003eMaand gegeven (ERP begindatum)=%{y}\u003cbr\u003esum of Kosten incl. BTW=%{z}\u003cextra\u003e\u003c\u002fextra\u003e","name":"","x":["2026-02","2026-02","2026-01","2026-01","2026-02","2026-01","2026-02","2026-01","2026-02","2026-01","2026-02","2026-03","2026-01","2026-02","2026-01","2026-02","2026-03"],"xaxis":"x","xbingroup":"x","y":["2025-05","2025-06","2025-08","2025-09","2025-09","2025-10","2025-10","2025-11","2025-11","2025-12","2025-12","2025-12","2026-01","2026-01","2026-02","2026-02","2026-02"],"yaxis":"y","ybingroup":"y","z":{"dtype":"f8","bdata":"9ihcj8KBmUAAAAAAAIiRQM3MzMzMWHNA9ihcj8LBj0AfhetRuB5SQD4K16NwI7FAKVyPwvWNoEC4HoXr0R69QArXo3B9RbxAFa5H4RqBwkBnZmZmJii\u002fQHsUrkfheJ5AXI\u002fC9Sg\u002fykDD9Shcv\u002f\u002fXQM3MzMzMTJBAAAAAAEC0xUAK16NwPa+sQA=="},"type":"histogram2d"}],                        {"template":{"data":{"histogram2dcontour":[{"type":"histogram2dcontour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"choropleth":[{"type":"choropleth","colorbar":{"outlinewidth":0,"ticks":""}}],"histogram2d":[{"type":"histogram2d","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"heatmap":[{"type":"heatmap","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"contourcarpet":[{"type":"contourcarpet","colorbar":{"outlinewidth":0,"ticks":""}}],"contour":[{"type":"contour","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"surface":[{"type":"surface","colorbar":{"outlinewidth":0,"ticks":""},"colorscale":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]]}],"mesh3d":[{"type":"mesh3d","colorbar":{"outlinewidth":0,"ticks":""}}],"scatter":[{"fillpattern":{"fillmode":"overlay","size":10,"solidity":0.2},"type":"scatter"}],"parcoords":[{"type":"parcoords","line":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolargl":[{"type":"scatterpolargl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"bar":[{"error_x":{"color":"#2a3f5f"},"error_y":{"color":"#2a3f5f"},"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"bar"}],"scattergeo":[{"type":"scattergeo","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterpolar":[{"type":"scatterpolar","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"histogram":[{"marker":{"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"histogram"}],"scattergl":[{"type":"scattergl","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatter3d":[{"type":"scatter3d","line":{"colorbar":{"outlinewidth":0,"ticks":""}},"marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermap":[{"type":"scattermap","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattermapbox":[{"type":"scattermapbox","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scatterternary":[{"type":"scatterternary","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"scattercarpet":[{"type":"scattercarpet","marker":{"colorbar":{"outlinewidth":0,"ticks":""}}}],"carpet":[{"aaxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"baxis":{"endlinecolor":"#2a3f5f","gridcolor":"white","linecolor":"white","minorgridcolor":"white","startlinecolor":"#2a3f5f"},"type":"carpet"}],"table":[{"cells":{"fill":{"color":"#EBF0F8"},"line":{"color":"white"}},"header":{"fill":{"color":"#C8D4E3"},"line":{"color":"white"}},"type":"table"}],"barpolar":[{"marker":{"line":{"color":"#E5ECF6","width":0.5},"pattern":{"fillmode":"overlay","size":10,"solidity":0.2}},"type":"barpolar"}],"pie":[{"automargin":true,"type":"pie"}]},"layout":{"autotypenumbers":"strict","colorway":["#636efa","#EF553B","#00cc96","#ab63fa","#FFA15A","#19d3f3","#FF6692","#B6E880","#FF97FF","#FECB52"],"font":{"color":"#2a3f5f"},"hovermode":"closest","hoverlabel":{"align":"left"},"paper_bgcolor":"white","plot_bgcolor":"#E5ECF6","polar":{"bgcolor":"#E5ECF6","angularaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"radialaxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"ternary":{"bgcolor":"#E5ECF6","aaxis":{"gridcolor":"white","linecolor":"white","ticks":""},"baxis":{"gridcolor":"white","linecolor":"white","ticks":""},"caxis":{"gridcolor":"white","linecolor":"white","ticks":""}},"coloraxis":{"colorbar":{"outlinewidth":0,"ticks":""}},"colorscale":{"sequential":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"sequentialminus":[[0.0,"#0d0887"],[0.1111111111111111,"#46039f"],[0.2222222222222222,"#7201a8"],[0.3333333333333333,"#9c179e"],[0.4444444444444444,"#bd3786"],[0.5555555555555556,"#d8576b"],[0.6666666666666666,"#ed7953"],[0.7777777777777778,"#fb9f3a"],[0.8888888888888888,"#fdca26"],[1.0,"#f0f921"]],"diverging":[[0,"#8e0152"],[0.1,"#c51b7d"],[0.2,"#de77ae"],[0.3,"#f1b6da"],[0.4,"#fde0ef"],[0.5,"#f7f7f7"],[0.6,"#e6f5d0"],[0.7,"#b8e186"],[0.8,"#7fbc41"],[0.9,"#4d9221"],[1,"#276419"]]},"xaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"yaxis":{"gridcolor":"white","linecolor":"white","ticks":"","title":{"standoff":15},"zerolinecolor":"white","automargin":true,"zerolinewidth":2},"scene":{"xaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"yaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2},"zaxis":{"backgroundcolor":"#E5ECF6","gridcolor":"white","linecolor":"white","showbackground":true,"ticks":"","zerolinecolor":"white","gridwidth":2}},"shapedefaults":{"line":{"color":"#2a3f5f"}},"annotationdefaults":{"arrowcolor":"#2a3f5f","arrowhead":0,"arrowwidth":1},"geo":{"bgcolor":"white","landcolor":"#E5ECF6","subunitcolor":"white","showland":true,"showlakes":true,"lakecolor":"white"},"title":{"x":0.05},"mapbox":{"style":"light"}}},"xaxis":{"anchor":"y","domain":[0.0,1.0],"title":{"text":"Maand geboekt (grootboek)"}},"yaxis":{"anchor":"x","domain":[0.0,1.0],"title":{"text":"Maand gegeven (ERP begindatum)"}},"coloraxis":{"colorbar":{"title":{"text":"sum of Kosten incl. BTW"}},"colorscale":[[0.0,"rgb(247,251,255)"],[0.125,"rgb(222,235,247)"],[0.25,"rgb(198,219,239)"],[0.375,"rgb(158,202,225)"],[0.5,"rgb(107,174,214)"],[0.625,"rgb(66,146,198)"],[0.75,"rgb(33,113,181)"],[0.875,"rgb(8,81,156)"],[1.0,"rgb(8,48,107)"]]},"legend":{"tracegroupgap":0},"title":{"text":"Kostenmatrix: maand gegeven (ERP) vs maand geboekt (grootboek)"}},                        {"responsive": true}                    )                };            </script>        </div>
+</div>
+</body>
+</html>
