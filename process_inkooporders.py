@@ -71,6 +71,37 @@ class Config:
     erp_col_letter_projectgroep: str = "S"  # filter: only these projectgroepen
     erp_projectgroep_filter: tuple[str, ...] = ("Reparatie", "Garantie")
 
+    # Planmatig bronnen
+    planmatig_grootboek_rel_path: Path = Path(
+        "data/Plamatig/Dump Grootboek Planmatig.xlsx"
+    )
+    planmatig_grootboek_sheet_name: Optional[str | int] = 0
+    planmatig_inkooporders_rel_path: Path = Path(
+        "data/Plamatig/Inkooporders planmatig.xlsx"
+    )
+    planmatig_inkooporders_sheet_name: Optional[str | int] = 0
+
+    # Column letters for Planmatig
+    planmatig_col_letter_inkoop_text: str = "H"
+    planmatig_col_letter_datum: str = "C"
+    planmatig_col_letter_bedrag: str = "J"
+    planmatig_col_letter_inkoop_nr: str = "A"
+    planmatig_col_letter_begindatum: str = "R"
+    planmatig_col_letter_project_id: str = "N"
+    planmatig_overview_rows: tuple[str, ...] = (
+        "Opdrachten Tobias365 2026",
+        "Gefactureerde inkooporders (grootboek)",
+        "Gegeven én gefactureerd deze maand",
+        "Gegeven in andere maanden",
+        "Kosten gefactureerde inkooporders",
+        "Totaal inkooporders uit 2026",
+        "Inkooporders uit januari 2026",
+        "Inkooporders uit februari 2026",
+        "Inkooporders uit overige maanden 2026",
+        "Inkooporders uit 2025",
+        "Inkooporders ouder dan 2025",
+    )
+
 
 def excel_col_letter_to_index(letter: str) -> int:
     """
@@ -216,6 +247,84 @@ def load_erp_inkooporders(cfg: Config) -> pd.DataFrame:
     return df_slim
 
 
+def load_planmatig_grootboek(cfg: Config) -> pd.DataFrame:
+    grootboek_path = cfg.base_dir / cfg.planmatig_grootboek_rel_path
+    if not grootboek_path.exists():
+        raise FileNotFoundError(
+            f"Planmatig grootboek bestand niet gevonden: {grootboek_path}"
+        )
+
+    df = pd.read_excel(grootboek_path, sheet_name=cfg.planmatig_grootboek_sheet_name)
+    df.columns = [str(c).strip() for c in df.columns]
+
+    idx_inkoop = excel_col_letter_to_index(cfg.planmatig_col_letter_inkoop_text)
+    idx_datum = excel_col_letter_to_index(cfg.planmatig_col_letter_datum)
+    idx_bedrag = excel_col_letter_to_index(cfg.planmatig_col_letter_bedrag)
+
+    inkoop_text_col_name = df.columns[idx_inkoop]
+    datum_col_name = df.columns[idx_datum]
+    bedrag_col_name = df.columns[idx_bedrag]
+
+    df[datum_col_name] = pd.to_datetime(df[datum_col_name], errors="coerce")
+    df["inkooporder_nr"] = (
+        df[inkoop_text_col_name].astype(str).str.extract(r"(ION\d+)", expand=False)
+    )
+    df_orders = df[df["inkooporder_nr"].notna()].copy()
+
+    df_orders = df_orders[
+        ["inkooporder_nr", datum_col_name, bedrag_col_name]
+    ].rename(columns={datum_col_name: "datum", bedrag_col_name: "bedrag"})
+
+    grouped = (
+        df_orders.groupby("inkooporder_nr", as_index=False)
+        .agg(totale_kosten_incl_btw=("bedrag", "sum"), datum=("datum", "first"))
+    )
+    return grouped
+
+
+def load_planmatig_inkooporders(cfg: Config) -> pd.DataFrame:
+    inkooporders_path = cfg.base_dir / cfg.planmatig_inkooporders_rel_path
+    if not inkooporders_path.exists():
+        raise FileNotFoundError(
+            f"Planmatig inkooporders bestand niet gevonden: {inkooporders_path}"
+        )
+
+    try:
+        df = pd.read_excel(
+            inkooporders_path, sheet_name=cfg.planmatig_inkooporders_sheet_name
+        )
+    except PermissionError:
+        raise PermissionError(
+            f"Geen toegang tot bestand: {inkooporders_path}\n"
+            "Sluit het bestand in Excel (en andere programma’s) en probeer opnieuw."
+        ) from None
+
+    df.columns = [str(c).strip() for c in df.columns]
+    idx_inkoop = excel_col_letter_to_index(cfg.planmatig_col_letter_inkoop_nr)
+    idx_begindatum = excel_col_letter_to_index(cfg.planmatig_col_letter_begindatum)
+    idx_project_id = excel_col_letter_to_index(cfg.planmatig_col_letter_project_id)
+
+    inkoop_col_name = df.columns[idx_inkoop]
+    begindatum_col_name = df.columns[idx_begindatum]
+    project_id_col_name = df.columns[idx_project_id]
+
+    raw = df[inkoop_col_name].astype(str).str.strip().str.upper()
+    ion_from_text = raw.str.extract(r"(ION\s*\d+)", expand=False)
+    ion_from_text = ion_from_text.str.replace(r"\s+", "", regex=True)
+    numeric_only = raw.str.extract(r"(\d+)", expand=False)
+    numeric_only = numeric_only.where(numeric_only.notna(), None)
+    ion_from_numeric = numeric_only.apply(
+        lambda x: f"ION{int(x):06d}" if x is not None else None
+    )
+    df["inkooporder_nr"] = ion_from_text.fillna(ion_from_numeric)
+
+    df["begindatum"] = pd.to_datetime(df[begindatum_col_name], errors="coerce")
+    df["Project-ID"] = df[project_id_col_name].astype(str).str.strip()
+    df.loc[df["Project-ID"].isin(["", "nan", "None"]), "Project-ID"] = None
+
+    return df[["inkooporder_nr", "begindatum", "Project-ID"]].copy()
+
+
 def merge_reparatie_with_erp(df_rep: pd.DataFrame, df_erp: pd.DataFrame) -> pd.DataFrame:
     merged = df_rep.merge(
         df_erp,
@@ -239,6 +348,7 @@ def merge_reparatie_with_erp(df_rep: pd.DataFrame, df_erp: pd.DataFrame) -> pd.D
         "Gevonden",
         "begindatum",
         "TOE-omschrijving",
+        "Project-ID",
     ]
     # Only keep columns that actually exist (defensive)
     final_cols = [c for c in final_cols if c in merged.columns]
@@ -1107,6 +1217,10 @@ def build_year_overview_table(
             new_index.append(out_label)
             new_rows.append(pd.Series([""] * len(cols), index=cols))
         else:
+            # Sommige rijen bestaan alleen voor bepaalde datasets (bv. TOE-rij bij Reparatie).
+            # Als de bronrij ontbreekt, slaan we die rustig over.
+            if src_key not in overview_df.index:
+                continue
             src_row = overview_df.loc[src_key].copy()
             if src_key in DYNAMIC_ORIGIN_ROWS and not _row_has_any_value(src_row):
                 # Hele rij leeg (alle aantallen 0): overslaan
@@ -1404,7 +1518,10 @@ def kasstroom_sheet_to_powerbi_long(
     return out
 
 
-def overview_to_powerbi_long(overview_table: pd.DataFrame) -> pd.DataFrame:
+def overview_to_powerbi_long(
+    overview_table: pd.DataFrame,
+    include_reparatie_extras: bool = True,
+) -> pd.DataFrame:
     """
     Zet het overzicht om naar Power BI vriendelijk formaat:
     één rij per Periode + RowLabel, met aparte numerieke kolommen.
@@ -1577,44 +1694,46 @@ def overview_to_powerbi_long(overview_table: pd.DataFrame) -> pd.DataFrame:
     # Bij dubbele index/duplicaatlabels in het overzicht kan (Period, RowLabel) dubbel voorkomen
     out = out.drop_duplicates(subset=["Period", "RowLabel"], keep="first")
 
-    # Extra records: Percentage verdeling per maand begroting 2026
-    # Gebaseerd op prognose_2026 en cost_per_order_prognose_2026 (zelfde waarden als in build_year_overview_table).
-    prognose_2026 = {
-        1: 363,
-        2: 173,
-        3: 262,
-        4: 289,
-        5: 220,
-        6: 179,
-        7: 215,
-        8: 153,
-        9: 203,
-        10: 222,
-        11: 246,
-        12: 223,
-    }
-    cost_per_order_prognose_2026: dict[int, float] = {
-        1: 188.0224,
-        2: 506.8253,
-        3: 469.7504,
-        4: 736.0586,
-        5: 693.4987,
-        6: 458.9057,
-        7: 498.6065,
-        8: 538.8768,
-        9: 489.0813,
-        10: 264.4456,
-        11: 207.4239,
-        12: 62.16612,
-    }
-    months = list(range(1, 13))
-    prognose_kosten_2026_vals = [
-        prognose_2026.get(m, 0) * cost_per_order_prognose_2026.get(m, 0.0)
-        for m in months
-    ]
-    total_prognose_kosten_2026 = sum(prognose_kosten_2026_vals)
+    # Reparatie-specifieke extra records (begroting/baselines).
+    if include_reparatie_extras:
+        prognose_2026 = {
+            1: 363,
+            2: 173,
+            3: 262,
+            4: 289,
+            5: 220,
+            6: 179,
+            7: 215,
+            8: 153,
+            9: 203,
+            10: 222,
+            11: 246,
+            12: 223,
+        }
+        cost_per_order_prognose_2026: dict[int, float] = {
+            1: 188.0224,
+            2: 506.8253,
+            3: 469.7504,
+            4: 736.0586,
+            5: 693.4987,
+            6: 458.9057,
+            7: 498.6065,
+            8: 538.8768,
+            9: 489.0813,
+            10: 264.4456,
+            11: 207.4239,
+            12: 62.16612,
+        }
+        months = list(range(1, 13))
+        prognose_kosten_2026_vals = [
+            prognose_2026.get(m, 0) * cost_per_order_prognose_2026.get(m, 0.0)
+            for m in months
+        ]
+        total_prognose_kosten_2026 = sum(prognose_kosten_2026_vals)
+    else:
+        total_prognose_kosten_2026 = 0.0
 
-    if total_prognose_kosten_2026:
+    if include_reparatie_extras and total_prognose_kosten_2026:
         label_pct = "Percentage verdeling per maand begroting 2026"
         label_amount = "bedrag begroot per maand 2026"
         label_baseline = "Gem. begrote kosten p/o 2026 (totaal)"
@@ -1782,12 +1901,129 @@ def overview_to_powerbi_long(overview_table: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def append_planmatig_project_id_rows(
+    powerbi_df: pd.DataFrame,
+    df_planmatig_merged: pd.DataFrame,
+    focus_year: int,
+) -> pd.DataFrame:
+    """
+    Voeg planmatig-rijen per Project-ID toe aan een Power BI long tabel.
+    De standaard-overzichtrijen krijgen Project-ID = None.
+    """
+    if powerbi_df is None or powerbi_df.empty:
+        return powerbi_df
+
+    out = powerbi_df.copy()
+    if "Project-ID" not in out.columns:
+        out["Project-ID"] = None
+
+    needed_cols = {"begindatum", "inkooporder_nr", "totale_kosten_incl_btw", "Project-ID"}
+    if df_planmatig_merged is None or not needed_cols.issubset(df_planmatig_merged.columns):
+        return out
+
+    d = df_planmatig_merged.copy()
+    d = d.dropna(subset=["begindatum"])
+    d["Project-ID"] = d["Project-ID"].astype(str).str.strip()
+    d = d.loc[d["Project-ID"].ne("")]
+    d = d.loc[d["begindatum"].dt.year == focus_year]
+    if d.empty:
+        return out
+
+    d["jaar_begindatum"] = d["begindatum"].dt.year
+    d["maand_begindatum"] = d["begindatum"].dt.month
+    grouped = (
+        d.groupby(["jaar_begindatum", "maand_begindatum", "Project-ID"], as_index=False)
+        .agg(
+            Aantal=("inkooporder_nr", "nunique"),
+            Kosten=("totale_kosten_incl_btw", "sum"),
+        )
+    )
+
+    next_row_order = (
+        int(pd.to_numeric(out["RowOrder"], errors="coerce").max()) + 1
+        if not out.empty else 1
+    )
+    row_label = "Planmatig - inkooporders per Project-ID"
+    rows: list[dict[str, Any]] = []
+    for _, r in grouped.iterrows():
+        y = int(r["jaar_begindatum"])
+        m = int(r["maand_begindatum"])
+        rows.append(
+            {
+                "Period": f"{y}-{m:02d}",
+                "PeriodOrder": y * 100 + m,
+                "RowLabel": row_label,
+                "RowOrder": next_row_order,
+                "Aantal": int(r["Aantal"]),
+                "Kosten": int(round(float(r["Kosten"]))),
+                "Waarde": None,
+                "Project-ID": str(r["Project-ID"]),
+            }
+        )
+
+    # Ook totalen per Project-ID toevoegen zodat kaarten/samenvattingen eenvoudig zijn.
+    totals = (
+        d.groupby("Project-ID", as_index=False)
+        .agg(Aantal=("inkooporder_nr", "nunique"), Kosten=("totale_kosten_incl_btw", "sum"))
+    )
+    for _, r in totals.iterrows():
+        rows.append(
+            {
+                "Period": "Totaal",
+                "PeriodOrder": 999999,
+                "RowLabel": row_label,
+                "RowOrder": next_row_order,
+                "Aantal": int(r["Aantal"]),
+                "Kosten": int(round(float(r["Kosten"]))),
+                "Waarde": None,
+                "Project-ID": str(r["Project-ID"]),
+            }
+        )
+
+    if not rows:
+        return out
+
+    extra_df = pd.DataFrame(rows)
+    # Align columns for concat
+    for c in out.columns:
+        if c not in extra_df.columns:
+            extra_df[c] = None
+    for c in extra_df.columns:
+        if c not in out.columns:
+            out[c] = None
+    out = pd.concat([out, extra_df[out.columns]], ignore_index=True)
+    return out
+
+
+def _planmatig_sheet_name(base: str) -> str:
+    name = f"{base}_planmatig"
+    return name[:31]
+
+
+def _trim_planmatig_overview_table(
+    overview_table: pd.DataFrame,
+    preferred_rows: tuple[str, ...] | list[str],
+) -> pd.DataFrame:
+    """
+    Planmatig gebruikt een compacte rijset (niet alle Reparatie-specifieke labels).
+    """
+    if overview_table is None or overview_table.empty:
+        return overview_table
+    rows = [r for r in preferred_rows if r in overview_table.index]
+    if not rows:
+        return overview_table
+    return overview_table.loc[rows].copy()
+
+
 def write_report(
     df: pd.DataFrame,
     monthly_summaries: dict[str, pd.DataFrame],
     overview_table: pd.DataFrame,
     df_erp: pd.DataFrame,
     cfg: Config,
+    df_planmatig: Optional[pd.DataFrame] = None,
+    monthly_summaries_planmatig: Optional[dict[str, pd.DataFrame]] = None,
+    overview_table_planmatig: Optional[pd.DataFrame] = None,
 ) -> Path:
     output_path = cfg.base_dir / cfg.output_rel_path
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1961,6 +2197,61 @@ def write_report(
                             except Exception:
                                 pass
             _style_overview_sheet(ws, overview_table, cfg.base_dir)
+
+        # -----------------------------
+        # Planmatig tabs (apart)
+        # -----------------------------
+        if df_planmatig is not None and not df_planmatig.empty:
+            df_planmatig.to_excel(
+                writer,
+                sheet_name=_planmatig_sheet_name("per_inkooporder"),
+                index=False,
+            )
+            if monthly_summaries_planmatig:
+                for base_name, summary_df in monthly_summaries_planmatig.items():
+                    summary_df.to_excel(
+                        writer,
+                        sheet_name=_planmatig_sheet_name(base_name),
+                        index=False,
+                    )
+            if overview_table_planmatig is not None and not overview_table_planmatig.empty:
+                plan_overview_sheet = f"overzicht_planmatig_{cfg.overview_year}"[:31]
+                overview_table_planmatig.to_excel(
+                    writer,
+                    sheet_name=plan_overview_sheet,
+                    index=True,
+                )
+                try:
+                    powerbi_plan_df = overview_to_powerbi_long(
+                        overview_table_planmatig,
+                        include_reparatie_extras=False,
+                    )
+                    # Project-ID als identifier toevoegen voor matching in Power BI.
+                    powerbi_plan_df = append_planmatig_project_id_rows(
+                        powerbi_plan_df,
+                        df_planmatig,
+                        cfg.overview_year,
+                    )
+                    if "Project-ID" not in powerbi_plan_df.columns:
+                        powerbi_plan_df["Project-ID"] = None
+                    if not powerbi_plan_df.empty:
+                        cols = [
+                            "Period", "PeriodOrder", "RowLabel", "RowOrder",
+                            "Aantal", "Kosten", "Waarde", "Project-ID",
+                        ]
+                        for c in cols:
+                            if c not in powerbi_plan_df.columns:
+                                powerbi_plan_df[c] = None
+                        powerbi_plan_df = powerbi_plan_df[cols]
+                        powerbi_plan_df.to_excel(
+                            writer,
+                            sheet_name="overzicht_PowerBI_planmatig",
+                            index=False,
+                        )
+                except Exception as e_plan:
+                    print(f"[DEBUG] overzicht_PowerBI_planmatig write failed: {e_plan}")
+                    import traceback
+                    traceback.print_exc()
 
     # Copy-paste (last step): append kasstroom rows to overzicht_PowerBI after file is written
     if overview_table is not None and not overview_table.empty and cfg.kasstroom_rel_path is not None:
@@ -2260,6 +2551,22 @@ def parse_args() -> argparse.Namespace:
             "Standaard is het pad uit de configuratie."
         ),
     )
+    parser.add_argument(
+        "--planmatig-grootboek",
+        type=str,
+        help=(
+            "Optioneel: pad naar het planmatig grootboek Excel-bestand. "
+            "Standaard is het pad uit de configuratie."
+        ),
+    )
+    parser.add_argument(
+        "--planmatig-inkooporders",
+        type=str,
+        help=(
+            "Optioneel: pad naar het planmatig inkooporders Excel-bestand. "
+            "Standaard is het pad uit de configuratie."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -2273,6 +2580,10 @@ def main() -> None:
         cfg.erp_rel_path = Path(args.inkooporders)
     if args.output:
         cfg.output_rel_path = Path(args.output)
+    if args.planmatig_grootboek:
+        cfg.planmatig_grootboek_rel_path = Path(args.planmatig_grootboek)
+    if args.planmatig_inkooporders:
+        cfg.planmatig_inkooporders_rel_path = Path(args.planmatig_inkooporders)
 
     print("Lees reparatie grootboek...")
     df_rep = load_reparatie_grootboek(cfg)
@@ -2293,8 +2604,41 @@ def main() -> None:
         df_final, cfg.overview_year, df_erp=df_erp
     )
 
+    # Planmatig (parallelle flow; reparatie blijft leidend voor bestaande tabs/HTML)
+    print("Lees planmatig grootboek...")
+    df_planmatig_rep = load_planmatig_grootboek(cfg)
+    print(f"Aantal unieke inkooporders in planmatig grootboek: {len(df_planmatig_rep)}")
+
+    print("Lees planmatig inkooporders-lijst...")
+    df_planmatig_erp = load_planmatig_inkooporders(cfg)
+    print(f"Aantal rijen in planmatig inkooporders: {len(df_planmatig_erp)}")
+    print(
+        f"Unieke inkooporder_nr in planmatig inkooporders: "
+        f"{df_planmatig_erp['inkooporder_nr'].nunique()}"
+    )
+
+    print("Koppel planmatig-inkooporders aan planmatig lijst...")
+    df_planmatig_final = merge_reparatie_with_erp(df_planmatig_rep, df_planmatig_erp)
+    monthly_summaries_planmatig = build_monthly_summaries(df_planmatig_final)
+    overview_table_planmatig = build_year_overview_table(
+        df_planmatig_final, cfg.overview_year, df_erp=df_planmatig_erp
+    )
+    overview_table_planmatig = _trim_planmatig_overview_table(
+        overview_table_planmatig,
+        cfg.planmatig_overview_rows,
+    )
+
     print("Schrijf rapport naar Excel...")
-    output_path = write_report(df_final, monthly_summaries, overview_table, df_erp, cfg)
+    output_path = write_report(
+        df_final,
+        monthly_summaries,
+        overview_table,
+        df_erp,
+        cfg,
+        df_planmatig=df_planmatig_final,
+        monthly_summaries_planmatig=monthly_summaries_planmatig,
+        overview_table_planmatig=overview_table_planmatig,
+    )
     print(f"Rapport geschreven naar: {output_path}")
 
     print("Schrijf HTML-dashboard...")
