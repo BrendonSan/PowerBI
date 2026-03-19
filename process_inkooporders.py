@@ -1,18 +1,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
-from copy import copy
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Optional, List, Any, Hashable
+from typing import Optional, Any, Hashable
 
-import numpy as np
 import pandas as pd
-import plotly.express as px
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
 from openpyxl import load_workbook
 
 
@@ -43,9 +39,6 @@ class Config:
     # Output report
     output_rel_path: Path = Path(
         "output/rapport_inkooporders_reparatie_jan_feb.xlsx"
-    )
-    output_html_rel_path: Path = Path(
-        "output/rapport_inkooporders_reparatie_jan_feb.html"
     )
 
     # Year for the monthly overview table
@@ -80,6 +73,10 @@ class Config:
         "data/Plamatig/Inkooporders planmatig.xlsx"
     )
     planmatig_inkooporders_sheet_name: Optional[str | int] = 0
+    planmatig_termijnen_rel_path: Path = Path(
+        "data/Plamatig/Inkoopordertermijnen.xlsx"
+    )
+    planmatig_termijnen_sheet_name: Optional[str | int] = 0
 
     # Column letters for Planmatig
     planmatig_col_letter_inkoop_text: str = "H"
@@ -88,18 +85,24 @@ class Config:
     planmatig_col_letter_inkoop_nr: str = "A"
     planmatig_col_letter_begindatum: str = "R"
     planmatig_col_letter_project_id: str = "N"
-    planmatig_overview_rows: tuple[str, ...] = (
-        "Opdrachten Tobias365 2026",
-        "Gefactureerde inkooporders (grootboek)",
-        "Gegeven én gefactureerd deze maand",
-        "Gegeven in andere maanden",
-        "Kosten gefactureerde inkooporders",
-        "Totaal inkooporders uit 2026",
-        "Inkooporders uit januari 2026",
-        "Inkooporders uit februari 2026",
-        "Inkooporders uit overige maanden 2026",
-        "Inkooporders uit 2025",
-        "Inkooporders ouder dan 2025",
+    planmatig_col_letter_inkoop_omschrijving: str = "Q"
+
+    # Kolommen in Inkoopordertermijnen.xlsx (aanvullende bron)
+    planmatig_termijnen_col_letter_project_id: str = "B"
+    planmatig_termijnen_col_letter_project_id2: str = "D"
+    planmatig_termijnen_col_letter_project_naam: str = "C"
+    planmatig_termijnen_col_letter_inkoop_nr: str = "G"
+    planmatig_termijnen_col_letter_leveranciernaam: str = "N"
+    # user gaf M; in de praktijk kan header "Totaal inkooporder" op O staan.
+    planmatig_termijnen_col_letter_totaal_inkooporder: str = "M"
+    planmatig_termijnen_col_letter_datum_termijn: str = "R"
+    planmatig_termijnen_col_letter_termijn_bedrag_excl_btw: str = "U"
+    planmatig_termijnen_col_letter_btw_hoog: str = "Z"
+    planmatig_termijnen_col_letter_btw_laag: str = "AA"
+    planmatig_termijnen_col_letter_totaal_gefactureerd_bedrag: str = "AC"
+    planmatig_termijnen_col_letter_termijn_id: str = "AD"
+    planmatig_project_names_rel_path: Path = Path(
+        "data/Plamatig/planmatig_project_names.json"
     )
 
 
@@ -114,6 +117,116 @@ def excel_col_letter_to_index(letter: str) -> int:
     for ch in letter:
         idx = idx * 26 + (ord(ch) - ord("A") + 1)
     return idx - 1
+
+
+def _normalize_project_id(project_id: str) -> str:
+    return re.sub(r"\s+", " ", str(project_id).strip().upper())
+
+
+def _normalize_inkooporder(raw: Any) -> Optional[str]:
+    s = str(raw).strip().upper()
+    if s in {"", "NAN", "NONE"}:
+        return None
+    m = re.search(r"(ION\s*\d+)", s)
+    if m:
+        return re.sub(r"\s+", "", m.group(1))
+    m = re.search(r"(\d+)", s)
+    if m:
+        return f"ION{int(m.group(1)):06d}"
+    return None
+
+
+def load_planmatig_project_meta_map(cfg: Config) -> dict[str, dict[str, str]]:
+    """Load Project-ID -> metadata mapping from JSON."""
+    path = cfg.base_dir / cfg.planmatig_project_names_rel_path
+    if not path.exists():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"[DEBUG] Failed to read planmatig project names JSON: {e}")
+        return {}
+    out: dict[str, dict[str, str]] = {}
+
+    if isinstance(payload, dict):
+        # Backward compatible formats:
+        # 1) {"PROJECT-ID": "Project Naam", ...}
+        # 2) {"PROJECT-ID": {"Project_naam": "...", ...}, ...}
+        for k, v in payload.items():
+            key = _normalize_project_id(str(k))
+            if isinstance(v, dict):
+                val = (
+                    str(v.get("Project_naam", "")).strip()
+                    or str(v.get("Project -Naam", "")).strip()
+                    or str(v.get("project_naam", "")).strip()
+                    or str(v.get("project_name", "")).strip()
+                )
+                group_val = (
+                    str(v.get("Projectgroep", "")).strip()
+                    or str(v.get("projectgroep", "")).strip()
+                    or str(v.get("Project-groep", "")).strip()
+                )
+                owner_val = (
+                    str(v.get("Budgethouder", "")).strip()
+                    or str(v.get("budgethouder", "")).strip()
+                    or str(v.get("Budget_houder", "")).strip()
+                )
+            else:
+                val = str(v).strip()
+                group_val = ""
+                owner_val = ""
+            if key and val:
+                out[key] = {
+                    "Project_naam": val,
+                    "Projectgroep": group_val,
+                    "Budgethouder": owner_val,
+                }
+        return out
+
+    if isinstance(payload, list):
+        # Alternate format:
+        # [{"Project-ID": "...", "Project_naam": "...", ...}, ...]
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            raw_key = row.get("Project-ID", row.get("project_id", ""))
+            key = _normalize_project_id(str(raw_key))
+            val = (
+                str(row.get("Project_naam", "")).strip()
+                or str(row.get("Project -Naam", "")).strip()
+                or str(row.get("project_naam", "")).strip()
+                or str(row.get("project_name", "")).strip()
+            )
+            group_val = (
+                str(row.get("Projectgroep", "")).strip()
+                or str(row.get("projectgroep", "")).strip()
+                or str(row.get("Project-groep", "")).strip()
+            )
+            owner_val = (
+                str(row.get("Budgethouder", "")).strip()
+                or str(row.get("budgethouder", "")).strip()
+                or str(row.get("Budget_houder", "")).strip()
+            )
+            if key and val:
+                out[key] = {
+                    "Project_naam": val,
+                    "Projectgroep": group_val,
+                    "Budgethouder": owner_val,
+                }
+        return out
+
+    print("[DEBUG] planmatig project names JSON must be object or list.")
+    return out
+
+
+def load_planmatig_project_name_map(cfg: Config) -> dict[str, str]:
+    """Load Project-ID -> Project -Naam mapping from JSON."""
+    meta = load_planmatig_project_meta_map(cfg)
+    return {
+        project_id: data.get("Project_naam", "")
+        for project_id, data in meta.items()
+        if str(data.get("Project_naam", "")).strip()
+    }
 
 
 def load_reparatie_grootboek(cfg: Config) -> pd.DataFrame:
@@ -303,10 +416,14 @@ def load_planmatig_inkooporders(cfg: Config) -> pd.DataFrame:
     idx_inkoop = excel_col_letter_to_index(cfg.planmatig_col_letter_inkoop_nr)
     idx_begindatum = excel_col_letter_to_index(cfg.planmatig_col_letter_begindatum)
     idx_project_id = excel_col_letter_to_index(cfg.planmatig_col_letter_project_id)
+    idx_inkoop_omschrijving = excel_col_letter_to_index(
+        cfg.planmatig_col_letter_inkoop_omschrijving
+    )
 
     inkoop_col_name = df.columns[idx_inkoop]
     begindatum_col_name = df.columns[idx_begindatum]
     project_id_col_name = df.columns[idx_project_id]
+    inkoop_omschrijving_col_name = df.columns[idx_inkoop_omschrijving]
 
     raw = df[inkoop_col_name].astype(str).str.strip().str.upper()
     ion_from_text = raw.str.extract(r"(ION\s*\d+)", expand=False)
@@ -321,8 +438,301 @@ def load_planmatig_inkooporders(cfg: Config) -> pd.DataFrame:
     df["begindatum"] = pd.to_datetime(df[begindatum_col_name], errors="coerce")
     df["Project-ID"] = df[project_id_col_name].astype(str).str.strip()
     df.loc[df["Project-ID"].isin(["", "nan", "None"]), "Project-ID"] = None
+    df["Inkooporder omschrijving"] = (
+        df[inkoop_omschrijving_col_name].astype(str).str.strip()
+    )
+    df.loc[
+        df["Inkooporder omschrijving"].isin(["", "nan", "None"]),
+        "Inkooporder omschrijving",
+    ] = None
 
-    return df[["inkooporder_nr", "begindatum", "Project-ID"]].copy()
+    return df[
+        [
+            "inkooporder_nr",
+            "begindatum",
+            "Project-ID",
+            "Inkooporder omschrijving",
+        ]
+    ].copy()
+
+
+def load_planmatig_inkoopordertermijnen(cfg: Config) -> pd.DataFrame:
+    """
+    Lees de aanvullende termijnenbron volledig in en voeg gestandaardiseerde
+    sleutelkolommen toe voor koppeling met grootboek/inkooporders.
+    """
+    path = cfg.base_dir / cfg.planmatig_termijnen_rel_path
+    if not path.exists():
+        raise FileNotFoundError(
+            f"Planmatig inkoopordertermijnen bestand niet gevonden: {path}"
+        )
+
+    try:
+        df = pd.read_excel(path, sheet_name=cfg.planmatig_termijnen_sheet_name)
+    except PermissionError:
+        raise PermissionError(
+            f"Geen toegang tot bestand: {path}\n"
+            "Sluit het bestand in Excel (en andere programma’s) en probeer opnieuw."
+        ) from None
+
+    # Alle bronkolommen behouden (zoals gevraagd)
+    df.columns = [str(c).strip() for c in df.columns]
+
+    def _col_at(letter: str) -> Optional[str]:
+        idx = excel_col_letter_to_index(letter)
+        return df.columns[idx] if 0 <= idx < len(df.columns) else None
+
+    def _col_by_contains(*parts: str) -> Optional[str]:
+        lowered = {str(c).strip().lower(): str(c) for c in df.columns}
+        for key, original in lowered.items():
+            if all(p in key for p in parts):
+                return original
+        return None
+
+    col_project_id = _col_at(cfg.planmatig_termijnen_col_letter_project_id) or _col_by_contains("project-id")
+    col_project_id2 = _col_at(cfg.planmatig_termijnen_col_letter_project_id2) or _col_by_contains("project-id2")
+    col_project_naam = _col_at(cfg.planmatig_termijnen_col_letter_project_naam) or _col_by_contains("projectnaam")
+    col_inkooporder = _col_at(cfg.planmatig_termijnen_col_letter_inkoop_nr) or _col_by_contains("inkooporder")
+    col_leveranciernaam = _col_at(cfg.planmatig_termijnen_col_letter_leveranciernaam) or _col_by_contains("leveranciernaam")
+    col_totaal_inkooporder = (
+        _col_by_contains("totaal", "inkooporder")
+        or _col_at(cfg.planmatig_termijnen_col_letter_totaal_inkooporder)
+    )
+    col_datum_termijn = _col_at(cfg.planmatig_termijnen_col_letter_datum_termijn) or _col_by_contains("datum", "termijn")
+    col_termijnbedrag = _col_at(cfg.planmatig_termijnen_col_letter_termijn_bedrag_excl_btw) or _col_by_contains("termijn", "bedrag")
+    col_btw_hoog = _col_at(cfg.planmatig_termijnen_col_letter_btw_hoog) or _col_by_contains("btw", "hoog")
+    col_btw_laag = _col_at(cfg.planmatig_termijnen_col_letter_btw_laag) or _col_by_contains("btw", "laag")
+    col_totaal_gefact = _col_at(cfg.planmatig_termijnen_col_letter_totaal_gefactureerd_bedrag) or _col_by_contains("totaal", "gefactureerd")
+    col_termijn_id = _col_at(cfg.planmatig_termijnen_col_letter_termijn_id) or _col_by_contains("inkoopordertermijnid")
+
+    if col_inkooporder is None:
+        raise KeyError("Inkoopordertermijnen: kolom Inkooporder niet gevonden.")
+    if col_project_id is None:
+        raise KeyError("Inkoopordertermijnen: kolom Project-ID niet gevonden.")
+
+    df["inkooporder_nr"] = df[col_inkooporder].apply(_normalize_inkooporder)
+    df["Project-ID"] = df[col_project_id].astype(str).str.strip()
+    df.loc[df["Project-ID"].isin(["", "nan", "None"]), "Project-ID"] = None
+    if col_project_id2 is not None:
+        df["Project-ID2"] = df[col_project_id2].astype(str).str.strip()
+        df.loc[df["Project-ID2"].isin(["", "nan", "None"]), "Project-ID2"] = None
+    else:
+        df["Project-ID2"] = None
+
+    df["Projectnaam (termijnen)"] = (
+        df[col_project_naam].astype(str).str.strip() if col_project_naam is not None else None
+    )
+    if col_datum_termijn is not None:
+        df["Datum termijn"] = pd.to_datetime(df[col_datum_termijn], errors="coerce")
+    else:
+        df["Datum termijn"] = pd.NaT
+    if col_leveranciernaam is not None:
+        df["Leveranciernaam"] = df[col_leveranciernaam].astype(str).str.strip()
+        df.loc[df["Leveranciernaam"].isin(["", "nan", "None"]), "Leveranciernaam"] = None
+    else:
+        df["Leveranciernaam"] = None
+
+    df["Totaal inkooporder"] = (
+        pd.to_numeric(df[col_totaal_inkooporder], errors="coerce")
+        if col_totaal_inkooporder is not None
+        else pd.Series([None] * len(df))
+    )
+    df["Termijn bedrag excl. btw"] = (
+        pd.to_numeric(df[col_termijnbedrag], errors="coerce")
+        if col_termijnbedrag is not None
+        else pd.Series([None] * len(df))
+    )
+    df["Btw Hoog"] = (
+        pd.to_numeric(df[col_btw_hoog], errors="coerce")
+        if col_btw_hoog is not None
+        else pd.Series([None] * len(df))
+    )
+    df["Btw Laag"] = (
+        pd.to_numeric(df[col_btw_laag], errors="coerce")
+        if col_btw_laag is not None
+        else pd.Series([None] * len(df))
+    )
+    df["Termijn bedrag incl. btw"] = (
+        df["Termijn bedrag excl. btw"].fillna(0)
+        + df["Btw Hoog"].fillna(0)
+        + df["Btw Laag"].fillna(0)
+    )
+    all_na_termijn = (
+        df["Termijn bedrag excl. btw"].isna()
+        & df["Btw Hoog"].isna()
+        & df["Btw Laag"].isna()
+    )
+    df.loc[all_na_termijn, "Termijn bedrag incl. btw"] = pd.NA
+    df["Totaal gefactureerd bedrag"] = (
+        pd.to_numeric(df[col_totaal_gefact], errors="coerce")
+        if col_totaal_gefact is not None
+        else pd.Series([None] * len(df))
+    )
+
+    if col_termijn_id is not None:
+        df["InkooporderTermijnID"] = df[col_termijn_id].astype(str).str.strip()
+        df.loc[df["InkooporderTermijnID"].isin(["", "nan", "None"]), "InkooporderTermijnID"] = None
+    else:
+        df["InkooporderTermijnID"] = None
+
+    return df
+
+
+def merge_planmatig_with_termijnen(
+    df_planmatig_base: pd.DataFrame,
+    df_termijnen: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Verrijk planmatig records met termijneninformatie per inkooporder.
+    Projecten die alleen in termijnen voorkomen (nog niet gefactureerd in het
+    grootboek) worden als nieuwe rijen toegevoegd zodat ze in de output verschijnen.
+    """
+    base_valid = df_planmatig_base is not None and not df_planmatig_base.empty
+    term_valid = df_termijnen is not None and not df_termijnen.empty
+
+    if not term_valid:
+        return df_planmatig_base if base_valid else pd.DataFrame()
+
+    d = df_termijnen.copy()
+    d = d[d["inkooporder_nr"].notna()].copy()
+    if d.empty:
+        return df_planmatig_base if base_valid else pd.DataFrame()
+
+    def _join_unique_text(s: pd.Series) -> str | None:
+        vals = s.dropna().astype(str).str.strip()
+        vals = vals[vals.ne("")]
+        uniq = sorted(set(vals.tolist()))
+        return " | ".join(uniq) if uniq else None
+
+    d["Project-ID_norm"] = d["Project-ID"].apply(
+        lambda x: _normalize_project_id(x) if pd.notna(x) else None
+    )
+    d["Project-ID2_norm"] = d["Project-ID2"].apply(
+        lambda x: _normalize_project_id(x) if pd.notna(x) else None
+    )
+    d["Project-ID_koppel"] = d.apply(
+        lambda r: [k for k in [r.get("Project-ID_norm"), r.get("Project-ID2_norm")] if pd.notna(k) and str(k).strip()],
+        axis=1,
+    )
+    d = d.explode("Project-ID_koppel")
+    d = d[d["Project-ID_koppel"].notna()].copy()
+
+    agg_by_order = (
+        d.groupby("inkooporder_nr", as_index=False)
+        .agg(
+            Project_ID_termijnen=("Project-ID", _join_unique_text),
+            Projectnaam_termijnen=("Projectnaam (termijnen)", _join_unique_text),
+            Leveranciernaam=("Leveranciernaam", _join_unique_text),
+            Totaal_inkooporder=("Totaal inkooporder", "max"),
+            Termijnbedrag_excl_btw=("Termijn bedrag excl. btw", lambda s: s.sum(min_count=1)),
+            Totaal_gefactureerd_bedrag=("Totaal gefactureerd bedrag", "max"),
+            Eerste_datum_termijn=("Datum termijn", "min"),
+            Laatste_datum_termijn=("Datum termijn", "max"),
+            Aantal_termijnen=("inkooporder_nr", "size"),
+        )
+    )
+
+    # -- Stap 1: verrijk bestaande base-rijen via LEFT join op ordernr ----------
+    if base_valid:
+        merged = df_planmatig_base.merge(agg_by_order, on="inkooporder_nr", how="left")
+        if "Project-ID" in merged.columns:
+            merged["Project-ID_norm"] = merged["Project-ID"].apply(
+                lambda x: _normalize_project_id(x) if pd.notna(x) else None
+            )
+        else:
+            merged["Project-ID_norm"] = None
+
+        agg_by_project = (
+            d.groupby("Project-ID_koppel", as_index=False)
+            .agg(
+                Leveranciernaam_project=("Leveranciernaam", _join_unique_text),
+                Totaal_inkooporder_project=("Totaal inkooporder", "max"),
+                Termijnbedrag_excl_btw_project=("Termijn bedrag excl. btw", lambda s: s.sum(min_count=1)),
+                Totaal_gefactureerd_bedrag_project=("Totaal gefactureerd bedrag", "max"),
+                Aantal_termijnen_project=("inkooporder_nr", "size"),
+            )
+        )
+        merged = merged.merge(agg_by_project, left_on="Project-ID_norm", right_on="Project-ID_koppel", how="left")
+
+        for primary, fallback in [
+            ("Leveranciernaam", "Leveranciernaam_project"),
+            ("Totaal_inkooporder", "Totaal_inkooporder_project"),
+            ("Termijnbedrag_excl_btw", "Termijnbedrag_excl_btw_project"),
+            ("Totaal_gefactureerd_bedrag", "Totaal_gefactureerd_bedrag_project"),
+            ("Aantal_termijnen", "Aantal_termijnen_project"),
+        ]:
+            if primary not in merged.columns:
+                merged[primary] = pd.NA
+            if fallback in merged.columns:
+                merged[primary] = merged[primary].combine_first(merged[fallback])
+
+        if "Project-ID" in merged.columns and "Project_ID_termijnen" in merged.columns:
+            merged["Project-ID"] = merged["Project-ID"].fillna(merged["Project_ID_termijnen"])
+
+        drop_cols = [
+            "Project-ID_norm", "Project-ID_koppel",
+            "Leveranciernaam_project", "Totaal_inkooporder_project",
+            "Termijnbedrag_excl_btw_project", "Totaal_gefactureerd_bedrag_project",
+            "Aantal_termijnen_project",
+        ]
+        merged = merged.drop(columns=[c for c in drop_cols if c in merged.columns], errors="ignore")
+        base_project_ids = set(
+            merged["Project-ID"]
+            .dropna().astype(str).str.strip()
+            .apply(_normalize_project_id).dropna().unique()
+        )
+    else:
+        merged = pd.DataFrame()
+        base_project_ids = set()
+
+    # -- Stap 2: individuele termijnen toevoegen voor projecten NIET in base -----
+    #    Elke termijn wordt een eigen rij (eigen datum + bedrag) zodat de
+    #    tijdsverdeling in Power BI zichtbaar is.
+    d["_proj_norm_for_match"] = d["Project-ID_koppel"]
+    unmatched_mask = ~d["_proj_norm_for_match"].isin(base_project_ids)
+    unmatched = d.loc[unmatched_mask].copy()
+    unmatched = unmatched.drop(columns=["_proj_norm_for_match"], errors="ignore")
+    d = d.drop(columns=["_proj_norm_for_match"], errors="ignore")
+
+    if not unmatched.empty:
+        # Per inkooporder het totaal aantal termijnen meegeven voor context
+        termijn_counts = unmatched.groupby("inkooporder_nr")["inkooporder_nr"].transform("size")
+
+        new_rows_data: dict[str, Any] = {
+            "inkooporder_nr": unmatched["inkooporder_nr"].values,
+            "totale_kosten_incl_btw": 0,
+            "datum": unmatched["Datum termijn"].values,
+            "begindatum": unmatched["Datum termijn"].values,
+            "Gevonden": "",
+            "TOE-omschrijving": None,
+            "Project-ID": unmatched["Project-ID"].values,
+            "Inkooporder omschrijving": unmatched["Projectnaam (termijnen)"].values,
+            "Leveranciernaam": unmatched["Leveranciernaam"].values,
+            "Totaal_inkooporder": unmatched["Totaal inkooporder"].values,
+            "Termijnbedrag_excl_btw": unmatched["Termijn bedrag excl. btw"].values,
+            "Totaal_gefactureerd_bedrag": unmatched["Totaal gefactureerd bedrag"].values,
+            "Aantal_termijnen": termijn_counts.values,
+        }
+        if "InkooporderTermijnID" in unmatched.columns:
+            new_rows_data["InkooporderTermijnID"] = unmatched["InkooporderTermijnID"].values
+        new_rows = pd.DataFrame(new_rows_data)
+
+        if not merged.empty:
+            for col in merged.columns:
+                if col not in new_rows.columns:
+                    new_rows[col] = pd.NA
+            for col in new_rows.columns:
+                if col not in merged.columns:
+                    merged[col] = pd.NA
+            all_cols = list(merged.columns)
+            merged = pd.concat([merged[all_cols], new_rows[all_cols]], ignore_index=True)
+        else:
+            merged = new_rows
+
+        print(f"[DEBUG] {len(new_rows)} individuele termijn-rijen toegevoegd "
+              f"(projecten niet in grootboek)")
+
+    return merged
 
 
 def merge_reparatie_with_erp(df_rep: pd.DataFrame, df_erp: pd.DataFrame) -> pd.DataFrame:
@@ -349,6 +759,7 @@ def merge_reparatie_with_erp(df_rep: pd.DataFrame, df_erp: pd.DataFrame) -> pd.D
         "begindatum",
         "TOE-omschrijving",
         "Project-ID",
+        "Inkooporder omschrijving",
     ]
     # Only keep columns that actually exist (defensive)
     final_cols = [c for c in final_cols if c in merged.columns]
@@ -360,127 +771,6 @@ def merge_reparatie_with_erp(df_rep: pd.DataFrame, df_erp: pd.DataFrame) -> pd.D
         merged = merged.sort_values(sort_cols)
 
     return merged
-
-
-def build_monthly_summaries(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """
-    Build several monthly summary tables:
-
-    - per_maand_datum:   per maand op basis van de datum uit het grootboek
-    - per_maand_begin:   per maand op basis van de begindatum uit de ERP-lijst
-    - kruistabel_maanden: kruistabel (begindatum-maand vs. datum-maand)
-    """
-    df = df.copy()
-
-    # Helper columns for months
-    if "datum" in df.columns:
-        df["jaar_datum"] = df["datum"].dt.year
-        df["maand_datum"] = df["datum"].dt.month
-    if "begindatum" in df.columns:
-        df["jaar_begindatum"] = df["begindatum"].dt.year
-        df["maand_begindatum"] = df["begindatum"].dt.month
-
-    summaries: dict[str, pd.DataFrame] = {}
-
-    # 1) Grootboek per maand (op basis van datum)
-    if {"jaar_datum", "maand_datum"}.issubset(df.columns):
-        per_maand_datum = (
-            df.dropna(subset=["datum"])
-            .groupby(["jaar_datum", "maand_datum"], as_index=False)
-            .agg(
-                aantal_inkooporders_grootboek=("inkooporder_nr", "nunique"),
-                totale_kosten_incl_btw_grootboek=(
-                    "totale_kosten_incl_btw",
-                    "sum",
-                ),
-            )
-            .sort_values(["jaar_datum", "maand_datum"])
-        )
-        summaries["per_maand_datum"] = per_maand_datum
-
-    # 2) ERP per maand (op basis van begindatum), kosten vanuit grootboek
-    if {"jaar_begindatum", "maand_begindatum"}.issubset(df.columns):
-        per_maand_begin = (
-            df.dropna(subset=["begindatum"])
-            .groupby(["jaar_begindatum", "maand_begindatum"], as_index=False)
-            .agg(
-                aantal_inkooporders_erp=("inkooporder_nr", "nunique"),
-                totale_kosten_incl_btw_op_basis_van_erp_maand=(
-                    "totale_kosten_incl_btw",
-                    "sum",
-                ),
-            )
-            .sort_values(["jaar_begindatum", "maand_begindatum"])
-        )
-        summaries["per_maand_begindatum"] = per_maand_begin
-
-    # 3) Kruistabel: begindatum-maand (ERP) vs. datum-maand (grootboek)
-    if {
-        "jaar_begindatum",
-        "maand_begindatum",
-        "jaar_datum",
-        "maand_datum",
-    }.issubset(df.columns):
-        kruis = (
-            df.dropna(subset=["begindatum", "datum"])
-            .groupby(
-                [
-                    "jaar_begindatum",
-                    "maand_begindatum",
-                    "jaar_datum",
-                    "maand_datum",
-                ],
-                as_index=False,
-            )
-            .agg(
-                aantal_inkooporders=("inkooporder_nr", "nunique"),
-                totale_kosten_incl_btw=("totale_kosten_incl_btw", "sum"),
-            )
-            .sort_values(
-                [
-                    "jaar_begindatum",
-                    "maand_begindatum",
-                    "jaar_datum",
-                    "maand_datum",
-                ]
-            )
-        )
-        summaries["kruistabel_begindatum_vs_datum"] = kruis
-
-    return summaries
-
-
-# Secties voor overzichtstabel: (label_prefix, bg_hex, is_sectiekop). Eerste match wint.
-OVERVIEW_SECTION_STYLES: list[tuple[str, str, bool]] = [
-    ("Opdrachten Tobias365 2026", "E3F2FD", False),
-    ("Gefactureerde", "E3F2FD", False),
-    ("Gegeven én", "E3F2FD", False),
-    ("Gegeven in andere", "E3F2FD", False),
-    ("Kosten gefactureerde", "E3F2FD", False),
-    ("Herkomst facturen", "1E5F8A", True),
-    ("Totaal inkooporders uit 2026", "E8F5E9", False),
-    ("Inkooporders uit januari", "E8F5E9", False),
-    ("Inkooporders uit februari", "E8F5E9", False),
-    ("Inkooporders uit overige maanden 2026", "E8F5E9", False),
-    ("Inkooporders uit 2025", "FFF3E0", False),
-    ("Inkooporders uit december", "FFF3E0", False),
-    ("Inkooporders uit november", "FFF3E0", False),
-    ("Inkooporders uit oktober", "FFF3E0", False),
-    ("Inkooporders uit september", "FFF3E0", False),
-    ("Inkooporders ouder dan 2025", "FFF3E0", False),
-    ("Historisch", "37474F", True),
-    ("Orders 2025 (totaal)", "F5F5F5", False),
-    ("Kosten inkooporders uit 2025", "F5F5F5", False),
-    ("Gem. kosten per opdracht (uit 2025)", "F5F5F5", False),
-    ("Prognose", "37474F", True),
-    ("Prognose orders 2026", "F3E5F5", False),
-    ("Afwijking t.o.v. prognose", "F3E5F5", False),
-    ("Prognose gem. kosten", "F3E5F5", False),
-    ("Werkelijk gem. kosten", "F3E5F5", False),
-    ("Prognose kosten 2026", "E0F7FA", False),
-    ("Werkelijk kosten 2026", "E0F7FA", False),
-    ("Verschil kosten", "E0F7FA", False),
-]
 
 
 def build_year_overview_table(
@@ -1232,126 +1522,6 @@ def build_year_overview_table(
     return overview_df
 
 
-def _apply_cell_style(dest_cell: Any, src_cell: Any) -> None:
-    """Copy font, fill, alignment, border from src_cell to dest_cell (openpyxl cells)."""
-    try:
-        if src_cell.font:
-            dest_cell.font = copy(src_cell.font)
-    except Exception:
-        if src_cell.font:
-            dest_cell.font = Font(bold=getattr(src_cell.font, "bold", True))
-    try:
-        if src_cell.fill and getattr(src_cell.fill, "patternType", None):
-            dest_cell.fill = copy(src_cell.fill)
-    except Exception:
-        pass
-    try:
-        if src_cell.alignment:
-            dest_cell.alignment = copy(src_cell.alignment)
-    except Exception:
-        pass
-    try:
-        if src_cell.border:
-            dest_cell.border = copy(src_cell.border)
-    except Exception:
-        pass
-
-
-def _style_overview_sheet(
-    ws: Any,
-    overview_table: pd.DataFrame,
-    base_dir: Path,
-) -> None:
-    """
-    Style the overview sheet like Reparatie.xlsx: header row and first column from template,
-    or default styling; borders; column widths; freeze panes.
-    """
-    nrows = len(overview_table) + 1  # +1 header
-    ncols = overview_table.shape[1] + 1  # +1 index column
-
-    # Default styles (used when no template or as fallback)
-    header_font = Font(bold=True)
-    header_fill = PatternFill(patternType="solid", fgColor="D9E1F2")
-    header_alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    first_col_font = Font(bold=True)
-    thin_border = Border(
-        left=Side(style="thin"),
-        right=Side(style="thin"),
-        top=Side(style="thin"),
-        bottom=Side(style="thin"),
-    )
-
-    template_path = base_dir / "Reparatie.xlsx"
-    if template_path.exists():
-        try:
-            twb = load_workbook(template_path, read_only=False, data_only=False)
-            tsheet = twb.active
-            if tsheet is not None and tsheet.max_row >= 1 and tsheet.max_column >= 1:
-                thdr = tsheet.cell(1, 1)
-                tfirst = tsheet.cell(2, 1) if tsheet.max_row >= 2 else thdr
-                # Use template header for row 1
-                for c in range(1, ncols + 1):
-                    dest = ws.cell(1, c)
-                    _apply_cell_style(dest, thdr)
-                    if not dest.fill or not getattr(dest.fill, "patternType", None):
-                        dest.fill = header_fill
-                    if not dest.font or not dest.font.bold:
-                        dest.font = header_font
-                # Use template first column for column A
-                for r in range(2, nrows + 1):
-                    dest = ws.cell(r, 1)
-                    _apply_cell_style(dest, tfirst)
-                    if not dest.font or not dest.font.bold:
-                        dest.font = first_col_font
-                # Column widths from template (if available)
-                for c in range(1, min(ncols + 1, tsheet.max_column + 1)):
-                    letter = get_column_letter(c)
-                    w = tsheet.column_dimensions[letter].width
-                    if w and w > 0:
-                        ws.column_dimensions[letter].width = w
-            twb.close()
-        except Exception:
-            pass  # fall back to defaults below
-
-    # Ensure header and first column have at least default styling
-    for c in range(1, ncols + 1):
-        cell = ws.cell(1, c)
-        if not getattr(cell.fill, "patternType", None) or cell.fill.patternType is None:
-            cell.fill = header_fill
-        cell.font = header_font
-        cell.alignment = header_alignment
-    for r in range(2, nrows + 1):
-        cell = ws.cell(r, 1)
-        cell.font = first_col_font
-
-    # Borders on entire table
-    for r in range(1, nrows + 1):
-        for c in range(1, ncols + 1):
-            ws.cell(r, c).border = thin_border
-
-    # Default column widths if not set from template
-    if not ws.column_dimensions["A"].width or ws.column_dimensions["A"].width <= 0:
-        ws.column_dimensions["A"].width = 45
-    for c in range(2, ncols + 1):
-        letter = get_column_letter(c)
-        if not ws.column_dimensions[letter].width or ws.column_dimensions[letter].width <= 0:
-            ws.column_dimensions[letter].width = 14
-
-    # Sectiekoppen eenvoudig markeren: alleen label vet maken (geen felle kleuren)
-    for r in range(2, nrows + 1):
-        row_label = str(overview_table.index[r - 2]).strip()
-        for prefix, _bg_hex, is_header in OVERVIEW_SECTION_STYLES:
-            if not is_header:
-                continue
-            if row_label == prefix or (len(row_label) > len(prefix) and row_label.startswith(prefix)):
-                cell = ws.cell(r, 1)
-                cell.font = Font(bold=True)
-                break
-
-    # Freeze header row and first column
-    ws.freeze_panes = ws.cell(2, 2)
-
-
 def kasstroom_sheet_to_powerbi_long(
     path: Path, sheet_index: int = 0, sheet_name: Optional[str] = None
 ) -> pd.DataFrame:
@@ -1677,19 +1847,22 @@ def overview_to_powerbi_long(
                 rec["Waarde"] = num
             rows_out.append(rec)
 
-    out = pd.DataFrame(rows_out)
-    if out.empty:
-        return out
-
-    # Voeg deferred total(s) toe (nu dat we alleen volledige maanden hebben geëxporteerd)
+    # Voeg deferred total(s) toe voordat we de DataFrame bouwen.
     if _actual_orders_label in _deferred_totals:
         base = _deferred_totals[_actual_orders_label]
         total_n = 0
-        mask = (out["RowLabel"] == _actual_orders_label) & (out["Period"] != "Totaal")
-        if "Aantal" in out.columns and mask.any():
-            total_n = int(pd.to_numeric(out.loc[mask, "Aantal"], errors="coerce").fillna(0).sum())
+        for rec in rows_out:
+            if rec.get("RowLabel") != _actual_orders_label or rec.get("Period") == "Totaal":
+                continue
+            n_val = pd.to_numeric(rec.get("Aantal"), errors="coerce")
+            if pd.notna(n_val):
+                total_n += int(n_val)
         base["Aantal"] = total_n
-        out = pd.concat([out, pd.DataFrame([base])], ignore_index=True)
+        rows_out.append(base)
+
+    out = pd.DataFrame(rows_out)
+    if out.empty:
+        return out
 
     # Bij dubbele index/duplicaatlabels in het overzicht kan (Period, RowLabel) dubbel voorkomen
     out = out.drop_duplicates(subset=["Period", "RowLabel"], keep="first")
@@ -1875,18 +2048,15 @@ def overview_to_powerbi_long(
                 }
             )
 
-        if extra_rows_pct:
-            extra_df_pct = pd.DataFrame(extra_rows_pct)
-            out = pd.concat([out, extra_df_pct], ignore_index=True)
-        if extra_rows_amount:
-            extra_df_amount = pd.DataFrame(extra_rows_amount)
-            out = pd.concat([out, extra_df_amount], ignore_index=True)
-        if extra_rows_baseline:
-            extra_df_baseline = pd.DataFrame(extra_rows_baseline)
-            out = pd.concat([out, extra_df_baseline], ignore_index=True)
-        if extra_rows_norm_orders:
-            extra_df_norm_orders = pd.DataFrame(extra_rows_norm_orders)
-            out = pd.concat([out, extra_df_norm_orders], ignore_index=True)
+        all_extra_rows: list[dict[str, Any]] = []
+        all_extra_rows.extend(extra_rows_pct)
+        all_extra_rows.extend(extra_rows_amount)
+        all_extra_rows.extend(extra_rows_baseline)
+        all_extra_rows.extend(extra_rows_norm_orders)
+        if all_extra_rows:
+            extra_df_all = pd.DataFrame(all_extra_rows)
+            for _, extra_row in extra_df_all.iterrows():
+                out.loc[len(out)] = extra_row.to_dict()
 
     # Forceer numerieke types zodat Power BI niet als tekst inleest
     out["PeriodOrder"] = pd.to_numeric(out["PeriodOrder"], errors="coerce")
@@ -1902,22 +2072,27 @@ def overview_to_powerbi_long(
 
 
 def append_planmatig_project_id_rows(
-    powerbi_df: pd.DataFrame,
+    powerbi_df: Optional[pd.DataFrame],
     df_planmatig_merged: pd.DataFrame,
     focus_year: int,
+    project_name_by_id: Optional[dict[str, str]] = None,
+    project_group_by_id: Optional[dict[str, str]] = None,
+    budgethouder_by_id: Optional[dict[str, str]] = None,
 ) -> pd.DataFrame:
     """
     Voeg planmatig-rijen per Project-ID toe aan een Power BI long tabel.
     De standaard-overzichtrijen krijgen Project-ID = None.
     """
-    if powerbi_df is None or powerbi_df.empty:
-        return powerbi_df
-
-    out = powerbi_df.copy()
+    out = powerbi_df.copy() if powerbi_df is not None else pd.DataFrame()
     if "Project-ID" not in out.columns:
         out["Project-ID"] = None
 
-    needed_cols = {"begindatum", "inkooporder_nr", "totale_kosten_incl_btw", "Project-ID"}
+    needed_cols = {
+        "begindatum",
+        "inkooporder_nr",
+        "totale_kosten_incl_btw",
+        "Project-ID",
+    }
     if df_planmatig_merged is None or not needed_cols.issubset(df_planmatig_merged.columns):
         return out
 
@@ -1931,11 +2106,51 @@ def append_planmatig_project_id_rows(
 
     d["jaar_begindatum"] = d["begindatum"].dt.year
     d["maand_begindatum"] = d["begindatum"].dt.month
+    if "Inkooporder omschrijving" not in d.columns:
+        d["Inkooporder omschrijving"] = None
+    if "Leveranciernaam" not in d.columns:
+        d["Leveranciernaam"] = None
+    for num_col in ("Totaal_inkooporder", "Termijnbedrag_excl_btw", "Totaal_gefactureerd_bedrag"):
+        if num_col not in d.columns:
+            d[num_col] = pd.NA
+
+    def _join_unique_text(s: pd.Series) -> str:
+        vals = (
+            s.dropna().astype(str).str.strip()
+        )
+        vals = vals[vals.ne("")]
+        uniq = sorted(set(vals.tolist()))
+        return " | ".join(uniq)
+
+    def _po_soort(project_id: str) -> str | None:
+        s = str(project_id).strip().upper()
+        if not s:
+            return None
+        return s[:2]
+
+    def _project_name(project_id: str) -> str | None:
+        mapping = project_name_by_id or {}
+        return mapping.get(_normalize_project_id(project_id))
+
+    def _project_group(project_id: str) -> str | None:
+        mapping = project_group_by_id or {}
+        val = mapping.get(_normalize_project_id(project_id))
+        return str(val).strip() if val is not None and str(val).strip() else None
+
+    def _budgethouder(project_id: str) -> str | None:
+        mapping = budgethouder_by_id or {}
+        val = mapping.get(_normalize_project_id(project_id))
+        return str(val).strip() if val is not None and str(val).strip() else None
+
+    # ---- A) Project-ID summary per month ----
     grouped = (
         d.groupby(["jaar_begindatum", "maand_begindatum", "Project-ID"], as_index=False)
         .agg(
             Aantal=("inkooporder_nr", "nunique"),
             Kosten=("totale_kosten_incl_btw", "sum"),
+            Inkooporder_omschrijving=("Inkooporder omschrijving", _join_unique_text),
+            Leveranciernaam=("Leveranciernaam", _join_unique_text),
+            Termijnbedrag_excl_btw=("Termijnbedrag_excl_btw", lambda s: s.sum(min_count=1)),
         )
     )
 
@@ -1943,40 +2158,281 @@ def append_planmatig_project_id_rows(
         int(pd.to_numeric(out["RowOrder"], errors="coerce").max()) + 1
         if not out.empty else 1
     )
-    row_label = "Planmatig - inkooporders per Project-ID"
+    project_ids = sorted(
+        set(d["Project-ID"].astype(str).str.strip().tolist())
+    )
+    row_order_by_project: dict[str, int] = {
+        pid: (next_row_order + i) for i, pid in enumerate(project_ids)
+    }
     rows: list[dict[str, Any]] = []
     for _, r in grouped.iterrows():
         y = int(r["jaar_begindatum"])
         m = int(r["maand_begindatum"])
+        project_id = str(r["Project-ID"]).strip()
+        row_label = f"Project-ID: {project_id}"
         rows.append(
             {
                 "Period": f"{y}-{m:02d}",
                 "PeriodOrder": y * 100 + m,
                 "RowLabel": row_label,
-                "RowOrder": next_row_order,
+                "RowOrder": row_order_by_project.get(project_id, next_row_order),
+                "RowType": "Project samenvatting",
                 "Aantal": int(r["Aantal"]),
                 "Kosten": int(round(float(r["Kosten"]))),
                 "Waarde": None,
-                "Project-ID": str(r["Project-ID"]),
+                "Project-ID": project_id,
+                "Inkooporder": None,
+                "Inkooporder omschrijving": str(r["Inkooporder_omschrijving"]).strip() or None,
+                "Leveranciernaam": str(r["Leveranciernaam"]).strip() or None,
+                "PO soort": _po_soort(project_id),
+                "Project -Naam": _project_name(project_id),
+                "Projectgroep": _project_group(project_id),
+                "Budgethouder": _budgethouder(project_id),
+                "Inkooporder opdrachtbedrag": None,
+                "Termijnbedrag excl. btw": (
+                    float(r["Termijnbedrag_excl_btw"])
+                    if pd.notna(r["Termijnbedrag_excl_btw"])
+                    else None
+                ),
+                "Totaal gefactureerd bedrag (termijnen)": None,
+                "Aantal termijnen": None,
             }
         )
 
-    # Ook totalen per Project-ID toevoegen zodat kaarten/samenvattingen eenvoudig zijn.
+    # ---- B) Project-ID totals ----
     totals = (
         d.groupby("Project-ID", as_index=False)
-        .agg(Aantal=("inkooporder_nr", "nunique"), Kosten=("totale_kosten_incl_btw", "sum"))
+        .agg(
+            Aantal=("inkooporder_nr", "nunique"),
+            Kosten=("totale_kosten_incl_btw", "sum"),
+            Inkooporder_omschrijving=("Inkooporder omschrijving", _join_unique_text),
+            Leveranciernaam=("Leveranciernaam", _join_unique_text),
+            Totaal_inkooporder=("Totaal_inkooporder", "max"),
+            Termijnbedrag_excl_btw=("Termijnbedrag_excl_btw", lambda s: s.sum(min_count=1)),
+            Totaal_gefactureerd_bedrag=("Totaal_gefactureerd_bedrag", "max"),
+            Aantal_termijnen=("Aantal_termijnen", "max"),
+        )
     )
     for _, r in totals.iterrows():
+        project_id = str(r["Project-ID"]).strip()
+        row_label = f"Project-ID: {project_id}"
         rows.append(
             {
                 "Period": "Totaal",
                 "PeriodOrder": 999999,
                 "RowLabel": row_label,
-                "RowOrder": next_row_order,
+                "RowOrder": row_order_by_project.get(project_id, next_row_order),
+                "RowType": "Project totaal",
                 "Aantal": int(r["Aantal"]),
                 "Kosten": int(round(float(r["Kosten"]))),
                 "Waarde": None,
-                "Project-ID": str(r["Project-ID"]),
+                "Project-ID": project_id,
+                "Inkooporder": None,
+                "Inkooporder omschrijving": str(r["Inkooporder_omschrijving"]).strip() or None,
+                "Leveranciernaam": str(r["Leveranciernaam"]).strip() or None,
+                "PO soort": _po_soort(project_id),
+                "Project -Naam": _project_name(project_id),
+                "Projectgroep": _project_group(project_id),
+                "Budgethouder": _budgethouder(project_id),
+                "Inkooporder opdrachtbedrag": (
+                    float(r["Totaal_inkooporder"])
+                    if pd.notna(r["Totaal_inkooporder"])
+                    else None
+                ),
+                "Termijnbedrag excl. btw": (
+                    float(r["Termijnbedrag_excl_btw"])
+                    if pd.notna(r["Termijnbedrag_excl_btw"])
+                    else None
+                ),
+                "Totaal gefactureerd bedrag (termijnen)": (
+                    float(r["Totaal_gefactureerd_bedrag"])
+                    if pd.notna(r["Totaal_gefactureerd_bedrag"])
+                    else None
+                ),
+                "Aantal termijnen": (
+                    int(r["Aantal_termijnen"])
+                    if pd.notna(r["Aantal_termijnen"])
+                    else None
+                ),
+            }
+        )
+
+    # ---- C) Individual termijn detail rows ----
+    has_termijn_id = "InkooporderTermijnID" in d.columns
+    term_row_order_base = next_row_order + len(project_ids) + 100
+    for idx, (_, r) in enumerate(d.iterrows()):
+        project_id = str(r["Project-ID"]).strip()
+        ion = str(r["inkooporder_nr"]).strip() if pd.notna(r["inkooporder_nr"]) else ""
+        y = int(r["jaar_begindatum"])
+        m = int(r["maand_begindatum"])
+        termijn_bedrag = (
+            float(r["Termijnbedrag_excl_btw"])
+            if pd.notna(r.get("Termijnbedrag_excl_btw"))
+            else None
+        )
+        omschrijving = (
+            str(r["Inkooporder omschrijving"]).strip()
+            if pd.notna(r.get("Inkooporder omschrijving"))
+            else None
+        )
+        leverancier = (
+            str(r["Leveranciernaam"]).strip()
+            if pd.notna(r.get("Leveranciernaam"))
+            else None
+        )
+        termijn_id = (
+            str(r["InkooporderTermijnID"]).strip()
+            if has_termijn_id and pd.notna(r.get("InkooporderTermijnID"))
+            else None
+        )
+        rows.append(
+            {
+                "Period": f"{y}-{m:02d}",
+                "PeriodOrder": y * 100 + m,
+                "RowLabel": f"Termijn: {ion}" if ion else f"Termijn: {project_id}",
+                "RowOrder": term_row_order_base + idx,
+                "RowType": "Termijn detail",
+                "Aantal": 1,
+                "Kosten": int(round(float(r["totale_kosten_incl_btw"]))) if pd.notna(r["totale_kosten_incl_btw"]) else 0,
+                "Waarde": None,
+                "Project-ID": project_id,
+                "Inkooporder": ion or None,
+                "InkooporderTermijnID": termijn_id,
+                "Inkooporder omschrijving": omschrijving or None,
+                "Leveranciernaam": leverancier or None,
+                "PO soort": _po_soort(project_id),
+                "Project -Naam": _project_name(project_id),
+                "Projectgroep": _project_group(project_id),
+                "Budgethouder": _budgethouder(project_id),
+                "Inkooporder opdrachtbedrag": (
+                    float(r["Totaal_inkooporder"])
+                    if pd.notna(r.get("Totaal_inkooporder"))
+                    else None
+                ),
+                "Termijnbedrag excl. btw": termijn_bedrag,
+                "Totaal gefactureerd bedrag (termijnen)": (
+                    float(r["Totaal_gefactureerd_bedrag"])
+                    if pd.notna(r.get("Totaal_gefactureerd_bedrag"))
+                    else None
+                ),
+                "Aantal termijnen": (
+                    int(r["Aantal_termijnen"])
+                    if pd.notna(r.get("Aantal_termijnen"))
+                    else None
+                ),
+            }
+        )
+
+    # ---- D) Period totals for termijnen ----
+    d_with_termijn = d[d["Termijnbedrag_excl_btw"].notna()].copy()
+    if not d_with_termijn.empty:
+        # Opdrachtbedrag is per inkooporder constant — eerst dedupliceren
+        # om dubbeltelling te voorkomen, dan per periode sommeren.
+        order_amounts = (
+            d_with_termijn
+            .groupby(["jaar_begindatum", "maand_begindatum", "inkooporder_nr"], as_index=False)
+            .agg(Totaal_inkooporder=("Totaal_inkooporder", "max"),
+                 Totaal_gefactureerd_bedrag=("Totaal_gefactureerd_bedrag", "max"))
+        )
+        order_sums_by_period = (
+            order_amounts
+            .groupby(["jaar_begindatum", "maand_begindatum"], as_index=False)
+            .agg(Totaal_inkooporder=("Totaal_inkooporder", lambda s: s.sum(min_count=1)),
+                 Totaal_gefactureerd_bedrag=("Totaal_gefactureerd_bedrag", lambda s: s.sum(min_count=1)))
+        )
+
+        period_totals = (
+            d_with_termijn
+            .groupby(["jaar_begindatum", "maand_begindatum"], as_index=False)
+            .agg(
+                Termijnbedrag_excl_btw=("Termijnbedrag_excl_btw", "sum"),
+                Kosten=("totale_kosten_incl_btw", "sum"),
+                Aantal=("inkooporder_nr", "nunique"),
+            )
+        )
+        period_totals = period_totals.merge(
+            order_sums_by_period, on=["jaar_begindatum", "maand_begindatum"], how="left"
+        )
+
+        period_total_order = term_row_order_base + len(d) + 100
+        for _, r in period_totals.iterrows():
+            y = int(r["jaar_begindatum"])
+            m = int(r["maand_begindatum"])
+            rows.append(
+                {
+                    "Period": f"{y}-{m:02d}",
+                    "PeriodOrder": y * 100 + m,
+                    "RowLabel": "Totaal termijnen",
+                    "RowOrder": period_total_order,
+                    "RowType": "Periode totaal termijnen",
+                    "Aantal": int(r["Aantal"]),
+                    "Kosten": int(round(float(r["Kosten"]))),
+                    "Waarde": None,
+                    "Project-ID": None,
+                    "Inkooporder": None,
+                    "Inkooporder omschrijving": None,
+                    "Leveranciernaam": None,
+                    "PO soort": None,
+                    "Project -Naam": None,
+                    "Projectgroep": None,
+                    "Budgethouder": None,
+                    "Inkooporder opdrachtbedrag": (
+                        float(r["Totaal_inkooporder"])
+                        if pd.notna(r["Totaal_inkooporder"])
+                        else None
+                    ),
+                    "Termijnbedrag excl. btw": float(r["Termijnbedrag_excl_btw"]),
+                    "Totaal gefactureerd bedrag (termijnen)": (
+                        float(r["Totaal_gefactureerd_bedrag"])
+                        if pd.notna(r["Totaal_gefactureerd_bedrag"])
+                        else None
+                    ),
+                    "Aantal termijnen": None,
+                }
+            )
+
+        # Grand total
+        grand_order_amounts = (
+            d_with_termijn
+            .groupby("inkooporder_nr", as_index=False)
+            .agg(Totaal_inkooporder=("Totaal_inkooporder", "max"),
+                 Totaal_gefactureerd_bedrag=("Totaal_gefactureerd_bedrag", "max"))
+        )
+        grand_opdrachtbedrag = grand_order_amounts["Totaal_inkooporder"].sum(min_count=1)
+        grand_gefactureerd = grand_order_amounts["Totaal_gefactureerd_bedrag"].sum(min_count=1)
+        grand_termijn_total = d_with_termijn["Termijnbedrag_excl_btw"].sum()
+        grand_kosten = d_with_termijn["totale_kosten_incl_btw"].sum()
+        grand_aantal = d_with_termijn["inkooporder_nr"].nunique()
+        rows.append(
+            {
+                "Period": "Totaal",
+                "PeriodOrder": 999999,
+                "RowLabel": "Totaal termijnen",
+                "RowOrder": period_total_order,
+                "RowType": "Periode totaal termijnen",
+                "Aantal": int(grand_aantal),
+                "Kosten": int(round(float(grand_kosten))),
+                "Waarde": None,
+                "Project-ID": None,
+                "Inkooporder": None,
+                "Inkooporder omschrijving": None,
+                "Leveranciernaam": None,
+                "PO soort": None,
+                "Project -Naam": None,
+                "Projectgroep": None,
+                "Budgethouder": None,
+                "Inkooporder opdrachtbedrag": (
+                    float(grand_opdrachtbedrag)
+                    if pd.notna(grand_opdrachtbedrag)
+                    else None
+                ),
+                "Termijnbedrag excl. btw": float(grand_termijn_total),
+                "Totaal gefactureerd bedrag (termijnen)": (
+                    float(grand_gefactureerd)
+                    if pd.notna(grand_gefactureerd)
+                    else None
+                ),
+                "Aantal termijnen": None,
             }
         )
 
@@ -1991,54 +2447,266 @@ def append_planmatig_project_id_rows(
     for c in extra_df.columns:
         if c not in out.columns:
             out[c] = None
-    out = pd.concat([out, extra_df[out.columns]], ignore_index=True)
+    if out.empty:
+        out = extra_df.copy()
+    else:
+        aligned = extra_df.reindex(columns=out.columns)
+        for _, extra_row in aligned.iterrows():
+            out.loc[len(out)] = extra_row.to_dict()
     return out
 
 
-def _planmatig_sheet_name(base: str) -> str:
-    name = f"{base}_planmatig"
-    return name[:31]
-
-
-def _trim_planmatig_overview_table(
-    overview_table: pd.DataFrame,
-    preferred_rows: tuple[str, ...] | list[str],
+def build_planmatig_termijnen_powerbi_rows(
+    df_planmatig_termijnen: Optional[pd.DataFrame],
+    focus_year: int,
+    project_name_by_id: Optional[dict[str, str]] = None,
+    project_group_by_id: Optional[dict[str, str]] = None,
+    budgethouder_by_id: Optional[dict[str, str]] = None,
 ) -> pd.DataFrame:
     """
-    Planmatig gebruikt een compacte rijset (niet alle Reparatie-specifieke labels).
+    Build termijnen-tab rows directly from Inkoopordertermijnen source.
+    Includes every termijn whose Project-ID (or Project-ID2) exists in the dict.
     """
-    if overview_table is None or overview_table.empty:
-        return overview_table
-    rows = [r for r in preferred_rows if r in overview_table.index]
-    if not rows:
-        return overview_table
-    return overview_table.loc[rows].copy()
+    cols = [
+        "Period", "PeriodOrder", "RowLabel", "RowOrder", "RowType",
+        "Aantal", "Kosten", "Waarde",
+        "Project-ID", "Inkooporder", "InkooporderTermijnID", "PO soort",
+        "Project -Naam", "Projectgroep", "Budgethouder",
+        "Inkooporder omschrijving", "Leveranciernaam",
+        "Inkooporder opdrachtbedrag", "Termijnbedrag excl. btw",
+        "Btw Hoog", "Btw Laag", "Termijnbedrag incl. btw",
+        "Totaal gefactureerd bedrag (termijnen)", "Aantal termijnen",
+    ]
+    if df_planmatig_termijnen is None or df_planmatig_termijnen.empty:
+        return pd.DataFrame(columns=cols)
+
+    d = df_planmatig_termijnen.copy()
+    if "Datum termijn" not in d.columns:
+        return pd.DataFrame(columns=cols)
+    d = d.dropna(subset=["Datum termijn"]).copy()
+    d["Datum termijn"] = pd.to_datetime(d["Datum termijn"], errors="coerce")
+    d = d.dropna(subset=["Datum termijn"]).copy()
+    d = d[d["Datum termijn"].dt.year == focus_year].copy()
+    if d.empty:
+        return pd.DataFrame(columns=cols)
+
+    known_ids = set((project_name_by_id or {}).keys())
+    if not known_ids:
+        return pd.DataFrame(columns=cols)
+
+    d["Project-ID_norm"] = d["Project-ID"].apply(
+        lambda x: _normalize_project_id(x) if pd.notna(x) else None
+    )
+    if "Project-ID2" in d.columns:
+        d["Project-ID2_norm"] = d["Project-ID2"].apply(
+            lambda x: _normalize_project_id(x) if pd.notna(x) else None
+        )
+    else:
+        d["Project-ID2_norm"] = None
+
+    # Keep termijnen where either Project-ID or Project-ID2 exists in dict.
+    d = d[
+        d["Project-ID_norm"].isin(known_ids)
+        | d["Project-ID2_norm"].isin(known_ids)
+    ].copy()
+    if d.empty:
+        return pd.DataFrame(columns=cols)
+
+    # Prefer Project-ID if mapped, otherwise fallback to Project-ID2.
+    d["Project-ID_koppeling"] = d.apply(
+        lambda r: (
+            r["Project-ID_norm"]
+            if pd.notna(r["Project-ID_norm"]) and r["Project-ID_norm"] in known_ids
+            else r["Project-ID2_norm"]
+        ),
+        axis=1,
+    )
+    d = d[d["Project-ID_koppeling"].notna()].copy()
+
+    d["inkooporder_nr"] = d.get("inkooporder_nr")
+    d["Termijn bedrag excl. btw"] = pd.to_numeric(
+        d.get("Termijn bedrag excl. btw"), errors="coerce"
+    )
+    d["Btw Hoog"] = pd.to_numeric(d.get("Btw Hoog"), errors="coerce")
+    d["Btw Laag"] = pd.to_numeric(d.get("Btw Laag"), errors="coerce")
+    d["Termijn bedrag incl. btw"] = pd.to_numeric(
+        d.get("Termijn bedrag incl. btw"), errors="coerce"
+    )
+    d["Totaal inkooporder"] = pd.to_numeric(d.get("Totaal inkooporder"), errors="coerce")
+    d["Totaal gefactureerd bedrag"] = pd.to_numeric(
+        d.get("Totaal gefactureerd bedrag"), errors="coerce"
+    )
+    d["jaar"] = d["Datum termijn"].dt.year
+    d["maand"] = d["Datum termijn"].dt.month
+
+    count_by_order = d.groupby("inkooporder_nr")["inkooporder_nr"].transform("size")
+
+    rows: list[dict[str, Any]] = []
+    row_order_base = 10000
+    for idx, (_, r) in enumerate(d.iterrows()):
+        project_id = str(r["Project-ID_koppeling"]).strip()
+        ion = str(r["inkooporder_nr"]).strip() if pd.notna(r["inkooporder_nr"]) else None
+        termijn_id = (
+            str(r["InkooporderTermijnID"]).strip()
+            if "InkooporderTermijnID" in d.columns and pd.notna(r.get("InkooporderTermijnID"))
+            else None
+        )
+        project_name = (project_name_by_id or {}).get(project_id)
+        project_group = (project_group_by_id or {}).get(project_id)
+        budgethouder = (budgethouder_by_id or {}).get(project_id)
+        rows.append(
+            {
+                "Period": f"{int(r['jaar'])}-{int(r['maand']):02d}",
+                "PeriodOrder": int(r["jaar"]) * 100 + int(r["maand"]),
+                "RowLabel": f"Termijn: {ion}" if ion else f"Termijn: {project_id}",
+                "RowOrder": row_order_base + idx,
+                "RowType": "Termijn detail",
+                "Aantal": 1,
+                "Kosten": 0,
+                "Waarde": None,
+                "Project-ID": project_id,
+                "Inkooporder": ion,
+                "InkooporderTermijnID": termijn_id,
+                "PO soort": project_id[:2].upper() if project_id else None,
+                "Project -Naam": project_name,
+                "Projectgroep": project_group,
+                "Budgethouder": budgethouder,
+                "Inkooporder omschrijving": (
+                    str(r["Projectnaam (termijnen)"]).strip()
+                    if pd.notna(r.get("Projectnaam (termijnen)"))
+                    else None
+                ),
+                "Leveranciernaam": (
+                    str(r["Leveranciernaam"]).strip()
+                    if pd.notna(r.get("Leveranciernaam"))
+                    else None
+                ),
+                "Inkooporder opdrachtbedrag": (
+                    float(r["Totaal inkooporder"]) if pd.notna(r["Totaal inkooporder"]) else None
+                ),
+                "Termijnbedrag excl. btw": (
+                    float(r["Termijn bedrag excl. btw"]) if pd.notna(r["Termijn bedrag excl. btw"]) else None
+                ),
+                "Btw Hoog": (
+                    float(r["Btw Hoog"]) if pd.notna(r["Btw Hoog"]) else None
+                ),
+                "Btw Laag": (
+                    float(r["Btw Laag"]) if pd.notna(r["Btw Laag"]) else None
+                ),
+                "Termijnbedrag incl. btw": (
+                    float(r["Termijn bedrag incl. btw"]) if pd.notna(r["Termijn bedrag incl. btw"]) else None
+                ),
+                "Totaal gefactureerd bedrag (termijnen)": (
+                    float(r["Totaal gefactureerd bedrag"]) if pd.notna(r["Totaal gefactureerd bedrag"]) else None
+                ),
+                "Aantal termijnen": int(count_by_order.iloc[idx]) if pd.notna(count_by_order.iloc[idx]) else None,
+            }
+        )
+
+    # Period totals across all selected termijnen.
+    period_totals = (
+        d.groupby(["jaar", "maand"], as_index=False)
+        .agg(
+            Termijnbedrag_excl_btw=("Termijn bedrag excl. btw", lambda s: s.sum(min_count=1)),
+            Btw_Hoog=("Btw Hoog", lambda s: s.sum(min_count=1)),
+            Btw_Laag=("Btw Laag", lambda s: s.sum(min_count=1)),
+            Termijnbedrag_incl_btw=("Termijn bedrag incl. btw", lambda s: s.sum(min_count=1)),
+            Kosten=("Termijn bedrag excl. btw", lambda s: 0),
+            Aantal=("inkooporder_nr", "nunique"),
+        )
+    )
+    order_amounts = (
+        d.groupby(["jaar", "maand", "inkooporder_nr"], as_index=False)
+        .agg(
+            Totaal_inkooporder=("Totaal inkooporder", "max"),
+            Totaal_gefactureerd_bedrag=("Totaal gefactureerd bedrag", "max"),
+        )
+    )
+    order_sums_by_period = (
+        order_amounts.groupby(["jaar", "maand"], as_index=False)
+        .agg(
+            Totaal_inkooporder=("Totaal_inkooporder", lambda s: s.sum(min_count=1)),
+            Totaal_gefactureerd_bedrag=("Totaal_gefactureerd_bedrag", lambda s: s.sum(min_count=1)),
+        )
+    )
+    period_totals = period_totals.merge(order_sums_by_period, on=["jaar", "maand"], how="left")
+
+    totals_row_order = row_order_base + len(d) + 100
+    for _, r in period_totals.iterrows():
+        y = int(r["jaar"])
+        m = int(r["maand"])
+        rows.append(
+            {
+                "Period": f"{y}-{m:02d}",
+                "PeriodOrder": y * 100 + m,
+                "RowLabel": "Totaal termijnen",
+                "RowOrder": totals_row_order,
+                "RowType": "Periode totaal termijnen",
+                "Aantal": int(r["Aantal"]),
+                "Kosten": 0,
+                "Waarde": None,
+                "Project-ID": None,
+                "Inkooporder": None,
+                "InkooporderTermijnID": None,
+                "PO soort": None,
+                "Project -Naam": None,
+                "Projectgroep": None,
+                "Budgethouder": None,
+                "Inkooporder omschrijving": None,
+                "Leveranciernaam": None,
+                "Inkooporder opdrachtbedrag": (
+                    float(r["Totaal_inkooporder"]) if pd.notna(r["Totaal_inkooporder"]) else None
+                ),
+                "Termijnbedrag excl. btw": (
+                    float(r["Termijnbedrag_excl_btw"]) if pd.notna(r["Termijnbedrag_excl_btw"]) else None
+                ),
+                "Btw Hoog": (
+                    float(r["Btw_Hoog"]) if pd.notna(r["Btw_Hoog"]) else None
+                ),
+                "Btw Laag": (
+                    float(r["Btw_Laag"]) if pd.notna(r["Btw_Laag"]) else None
+                ),
+                "Termijnbedrag incl. btw": (
+                    float(r["Termijnbedrag_incl_btw"]) if pd.notna(r["Termijnbedrag_incl_btw"]) else None
+                ),
+                "Totaal gefactureerd bedrag (termijnen)": (
+                    float(r["Totaal_gefactureerd_bedrag"]) if pd.notna(r["Totaal_gefactureerd_bedrag"]) else None
+                ),
+                "Aantal termijnen": None,
+            }
+        )
+
+    return pd.DataFrame(rows, columns=cols)
 
 
 def write_report(
-    df: pd.DataFrame,
-    monthly_summaries: dict[str, pd.DataFrame],
     overview_table: pd.DataFrame,
     df_erp: pd.DataFrame,
     cfg: Config,
     df_planmatig: Optional[pd.DataFrame] = None,
-    monthly_summaries_planmatig: Optional[dict[str, pd.DataFrame]] = None,
-    overview_table_planmatig: Optional[pd.DataFrame] = None,
+    df_planmatig_termijnen: Optional[pd.DataFrame] = None,
 ) -> Path:
     output_path = cfg.base_dir / cfg.output_rel_path
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    planmatig_project_meta_by_id = load_planmatig_project_meta_map(cfg)
+    planmatig_project_name_by_id = {
+        k: v.get("Project_naam", "")
+        for k, v in planmatig_project_meta_by_id.items()
+    }
+    planmatig_project_group_by_id = {
+        k: v.get("Projectgroep", "")
+        for k, v in planmatig_project_meta_by_id.items()
+    }
+    planmatig_budgethouder_by_id = {
+        k: v.get("Budgethouder", "")
+        for k, v in planmatig_project_meta_by_id.items()
+    }
 
-    # Schrijf meerdere tabbladen zodat je in Excel makkelijk grafieken kunt maken
+    # Schrijf alleen de twee Power BI tabs
     with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
-        df.to_excel(writer, sheet_name="per_inkooporder", index=False)
-        for sheet_name, summary_df in monthly_summaries.items():
-            summary_df.to_excel(writer, sheet_name=sheet_name, index=False)
-        if overview_table is not None and not overview_table.empty:
-            sheet_name = f"overzicht_{cfg.overview_year}"
-            overview_table.to_excel(writer, sheet_name=sheet_name, index=True)
-            # Power BI: één rij per Period+RowLabel met numerieke kolommen (Aantal/Kosten/Waarde)
-            # Eerst overview-data schrijven; daarna voegen we extra rijen toe (Credadmin + kasstroom).
-            try:
+        # Power BI: één rij per Period+RowLabel met numerieke kolommen (Aantal/Kosten/Waarde)
+        try:
+            if overview_table is not None and not overview_table.empty:
                 powerbi_df = overview_to_powerbi_long(overview_table)
                 print(
                     f"[DEBUG] overzicht_PowerBI from overview: {len(powerbi_df)} rows, columns: {list(powerbi_df.columns)}"
@@ -2095,7 +2763,6 @@ def write_report(
                                             "Waarde": None,
                                         }
                                     )
-                                # Totaal over het jaar, indien er minimaal één maand is
                                 if extra_rows and "Totaal" in overview_table.columns:
                                     total_n = sum(
                                         int(er.get("Aantal") or 0) for er in extra_rows
@@ -2113,145 +2780,389 @@ def write_report(
                                     )
                                 if extra_rows:
                                     extra_df = pd.DataFrame(extra_rows)
-                                    powerbi_df = pd.concat(
-                                        [powerbi_df, extra_df], ignore_index=True
-                                    )
-                                    print(
-                                        f"[DEBUG] Added {len(extra_rows)} rows for 'Aantal inkooporders Credadmin' to overzicht_PowerBI."
-                                    )
+                                    if powerbi_df.empty:
+                                        powerbi_df = extra_df.copy()
+                                    else:
+                                        # Align and append without concat to avoid FutureWarning.
+                                        for c in powerbi_df.columns:
+                                            if c not in extra_df.columns:
+                                                extra_df[c] = None
+                                        aligned = extra_df.reindex(columns=powerbi_df.columns)
+                                        for _, extra_row in aligned.iterrows():
+                                            powerbi_df.loc[len(powerbi_df)] = extra_row.to_dict()
                 except Exception as e_cred:
                     print(f"[DEBUG] Failed to add Credadmin rows: {e_cred}")
+            else:
+                powerbi_df = pd.DataFrame()
 
-                if not powerbi_df.empty:
-                    powerbi_df.to_excel(
-                        writer,
-                        sheet_name="overzicht_PowerBI",
-                        index=False,
+            if powerbi_df is None or powerbi_df.empty:
+                powerbi_df = pd.DataFrame(
+                    columns=["Period", "PeriodOrder", "RowLabel", "RowOrder", "Aantal", "Kosten", "Waarde"]
+                )
+            powerbi_df.to_excel(writer, sheet_name="overzicht_PowerBI", index=False)
+        except Exception as e:
+            print(f"[DEBUG] overzicht_PowerBI write failed: {e}")
+            import traceback
+            traceback.print_exc()
+
+        # -----------------------------
+        # Planmatig tab: alleen Project-ID gedreven rijen
+        # -----------------------------
+        try:
+            if df_planmatig is not None and not df_planmatig.empty:
+                powerbi_plan_df = append_planmatig_project_id_rows(
+                    pd.DataFrame(),
+                    df_planmatig,
+                    cfg.overview_year,
+                    project_name_by_id=planmatig_project_name_by_id,
+                    project_group_by_id=planmatig_project_group_by_id,
+                    budgethouder_by_id=planmatig_budgethouder_by_id,
+                )
+            else:
+                powerbi_plan_df = pd.DataFrame()
+
+            cols = [
+                "Period", "PeriodOrder", "RowLabel", "RowOrder", "RowType",
+                "Aantal", "Kosten", "Waarde",
+                "Project-ID", "Inkooporder", "InkooporderTermijnID", "PO soort",
+                "Project -Naam", "Projectgroep", "Budgethouder",
+                "Inkooporder omschrijving", "Leveranciernaam",
+                "Inkooporder opdrachtbedrag", "Termijnbedrag excl. btw",
+                "Btw Hoog", "Btw Laag", "Termijnbedrag incl. btw",
+                "Totaal gefactureerd bedrag (termijnen)", "Aantal termijnen",
+            ]
+            for c in cols:
+                if c not in powerbi_plan_df.columns:
+                    powerbi_plan_df[c] = None
+            powerbi_plan_df = powerbi_plan_df[cols]
+
+            # Split Planmatig output by grain:
+            # - project tab: project summary + project total
+            # - termijnen tab: termijn details + period totals for termijnen
+            project_rowtypes = {"Project samenvatting", "Project totaal"}
+            termijnen_rowtypes = {"Termijn detail", "Periode totaal termijnen"}
+
+            if "RowType" in powerbi_plan_df.columns:
+                powerbi_plan_project_df = powerbi_plan_df[
+                    powerbi_plan_df["RowType"].isin(project_rowtypes)
+                ].copy()
+                powerbi_plan_termijnen_df = powerbi_plan_df[
+                    powerbi_plan_df["RowType"].isin(termijnen_rowtypes)
+                ].copy()
+            else:
+                powerbi_plan_project_df = powerbi_plan_df.copy()
+                powerbi_plan_termijnen_df = pd.DataFrame(columns=cols)
+
+            # Build termijnen tab directly from termijnen source and dictionary
+            # so every mapped Project-ID termijn is included, regardless of
+            # whether the inkooporder matched in the grootboek flow.
+            powerbi_plan_termijnen_df = build_planmatig_termijnen_powerbi_rows(
+                df_planmatig_termijnen,
+                cfg.overview_year,
+                project_name_by_id=planmatig_project_name_by_id,
+                project_group_by_id=planmatig_project_group_by_id,
+                budgethouder_by_id=planmatig_budgethouder_by_id,
+            )
+
+            # Enrich project tab with termijnen-source project coverage:
+            # include all dict projects with termijnen data, even without
+            # grootboek inkooporder matches.
+            if (
+                df_planmatig_termijnen is not None
+                and not df_planmatig_termijnen.empty
+                and "RowType" in powerbi_plan_project_df.columns
+            ):
+                known_ids = set(planmatig_project_name_by_id.keys())
+                dsrc = df_planmatig_termijnen.copy()
+                if "Datum termijn" in dsrc.columns:
+                    dsrc["Datum termijn"] = pd.to_datetime(
+                        dsrc["Datum termijn"], errors="coerce"
                     )
-            except Exception as e:
-                print(f"[DEBUG] overzicht_PowerBI write failed: {e}")
-                import traceback
-                traceback.print_exc()
-            # Kostenrij als valuta formatteren (Excel: getal, geen tekst)
-            cost_rows_eur = (
-                "Kosten gefactureerde inkooporders",
-                "Kosten inkooporders uit 2025",
-                "Prognose kosten 2026",
-                "Bijgestelde prognose kosten 2026",
-                "Werkelijk kosten 2026",
-                "Verschil kosten (werkelijk - prognose 2026)",
-            )
-            ws = writer.sheets[sheet_name]
-            for cost_label in cost_rows_eur:
-                if cost_label not in overview_table.index:
-                    continue
-                loc = overview_table.index.get_loc(cost_label)
-                if isinstance(loc, slice):
-                    row_indices = range(len(overview_table))[loc]
-                elif isinstance(loc, (int, np.integer)):
-                    row_indices = [int(loc)]
+                    dsrc = dsrc.dropna(subset=["Datum termijn"]).copy()
+                    dsrc = dsrc[dsrc["Datum termijn"].dt.year == cfg.overview_year].copy()
                 else:
-                    row_indices = np.atleast_1d(loc).tolist()
-                for ri in row_indices:
-                    row_idx = int(ri) + 2
-                    for col_idx in range(2, overview_table.shape[1] + 2):
-                        cell = ws.cell(row=row_idx, column=col_idx)
-                        if isinstance(cell.value, (int, float)) and (
-                            cell.value != "" and cell.value is not None
-                        ):
-                            try:
-                                if pd.notna(cell.value):
-                                    cell.value = int(round(float(cell.value), 0))
-                                    cell.number_format = "€ 0"
-                            except Exception:
-                                pass
-            # Gemiddelde-kostenrijen als geheel getal
-            avg_rows = (
-                "Gem. kosten per opdracht (uit 2025)",
-                "Prognose gem. kosten p/o 2026",
-                "Werkelijk gem. kosten p/o 2026",
-                "Verschil prog - werk. gem. kosten p/o 2026",
-                "Verschil gem. kosten (werkelijk - prognose 2026)",
-            )
-            for avg_label in avg_rows:
-                if avg_label not in overview_table.index:
-                    continue
-                loc = overview_table.index.get_loc(avg_label)
-                if isinstance(loc, slice):
-                    row_indices = range(len(overview_table))[loc]
-                elif isinstance(loc, (int, np.integer)):
-                    row_indices = [int(loc)]
-                else:
-                    row_indices = np.atleast_1d(loc).tolist()
-                for ri in row_indices:
-                    row_idx = int(ri) + 2
-                    for col_idx in range(2, overview_table.shape[1] + 2):
-                        cell = ws.cell(row=row_idx, column=col_idx)
-                        if isinstance(cell.value, (int, float)) and (
-                            cell.value != "" and cell.value is not None
-                        ):
-                            try:
-                                if pd.notna(cell.value):
-                                    cell.value = int(round(float(cell.value), 0))
-                                    cell.number_format = "0"
-                            except Exception:
-                                pass
-            _style_overview_sheet(ws, overview_table, cfg.base_dir)
+                    dsrc = pd.DataFrame()
 
-        # -----------------------------
-        # Planmatig tabs (apart)
-        # -----------------------------
-        if df_planmatig is not None and not df_planmatig.empty:
-            df_planmatig.to_excel(
+                if not dsrc.empty and known_ids:
+                    dsrc["Project-ID_norm"] = dsrc["Project-ID"].apply(
+                        lambda x: _normalize_project_id(x) if pd.notna(x) else None
+                    )
+                    if "Project-ID2" in dsrc.columns:
+                        dsrc["Project-ID2_norm"] = dsrc["Project-ID2"].apply(
+                            lambda x: _normalize_project_id(x) if pd.notna(x) else None
+                        )
+                    else:
+                        dsrc["Project-ID2_norm"] = None
+
+                    dsrc = dsrc[
+                        dsrc["Project-ID_norm"].isin(known_ids)
+                        | dsrc["Project-ID2_norm"].isin(known_ids)
+                    ].copy()
+
+                    if not dsrc.empty:
+                        dsrc["Project-ID_koppeling"] = dsrc.apply(
+                            lambda r: (
+                                r["Project-ID_norm"]
+                                if pd.notna(r["Project-ID_norm"])
+                                and r["Project-ID_norm"] in known_ids
+                                else r["Project-ID2_norm"]
+                            ),
+                            axis=1,
+                        )
+                        dsrc = dsrc[dsrc["Project-ID_koppeling"].notna()].copy()
+                        if "inkooporder_nr" not in dsrc.columns and "Inkooporder" in dsrc.columns:
+                            dsrc["inkooporder_nr"] = dsrc["Inkooporder"].apply(_normalize_inkooporder)
+                        dsrc["inkooporder_nr"] = dsrc["inkooporder_nr"].astype(str).str.strip()
+                        dsrc.loc[dsrc["inkooporder_nr"].isin(["", "nan", "None"]), "inkooporder_nr"] = None
+                        dsrc["jaar"] = dsrc["Datum termijn"].dt.year
+                        dsrc["maand"] = dsrc["Datum termijn"].dt.month
+                        dsrc["Termijn bedrag excl. btw"] = pd.to_numeric(
+                            dsrc.get("Termijn bedrag excl. btw"), errors="coerce"
+                        )
+                        dsrc["Totaal inkooporder"] = pd.to_numeric(
+                            dsrc.get("Totaal inkooporder"), errors="coerce"
+                        )
+
+                        monthly = (
+                            dsrc.groupby(["Project-ID_koppeling", "jaar", "maand"], as_index=False)
+                            .agg(
+                                Termijnbedrag_excl_btw=("Termijn bedrag excl. btw", lambda s: s.sum(min_count=1)),
+                                Aantal=("inkooporder_nr", "nunique"),
+                            )
+                        )
+                        order_proj = (
+                            dsrc.dropna(subset=["inkooporder_nr"])
+                            .groupby(["Project-ID_koppeling", "inkooporder_nr"], as_index=False)
+                            .agg(Totaal_inkooporder=("Totaal inkooporder", "max"))
+                        )
+                        project_amounts = (
+                            order_proj.groupby("Project-ID_koppeling", as_index=False)
+                            .agg(
+                                Inkooporder_opdrachtbedrag=("Totaal_inkooporder", lambda s: s.sum(min_count=1)),
+                                Aantal_orders=("inkooporder_nr", "nunique"),
+                            )
+                        )
+                        monthly_totals = (
+                            monthly.groupby("Project-ID_koppeling", as_index=False)
+                            .agg(Termijnbedrag_totaal=("Termijnbedrag_excl_btw", lambda s: s.sum(min_count=1)))
+                        )
+                        project_amounts = project_amounts.merge(
+                            monthly_totals, on="Project-ID_koppeling", how="outer"
+                        )
+
+                        # Existing project monthly rows
+                        summary_mask = powerbi_plan_project_df["RowType"].eq("Project samenvatting")
+                        existing_summary = powerbi_plan_project_df.loc[summary_mask, ["Project-ID", "Period"]].copy()
+                        existing_keys = set(
+                            zip(
+                                existing_summary["Project-ID"].astype(str).str.strip(),
+                                existing_summary["Period"].astype(str).str.strip(),
+                            )
+                        )
+
+                        # RowOrder per project (reuse existing, else append)
+                        roworder_map: dict[str, int] = {}
+                        for _, rr in powerbi_plan_project_df.loc[:, ["Project-ID", "RowOrder"]].dropna(
+                            subset=["Project-ID"]
+                        ).iterrows():
+                            pid = str(rr["Project-ID"]).strip()
+                            if pid and pid not in roworder_map:
+                                try:
+                                    roworder_map[pid] = int(rr["RowOrder"])
+                                except Exception:
+                                    continue
+                        max_row_order = pd.to_numeric(
+                            powerbi_plan_project_df["RowOrder"], errors="coerce"
+                        ).max()
+                        next_row_order = int(max_row_order) + 1 if pd.notna(max_row_order) else 1
+
+                        # Add missing monthly project rows (termijnen-only projects)
+                        add_rows: list[dict[str, Any]] = []
+                        for _, r in monthly.iterrows():
+                            pid = str(r["Project-ID_koppeling"]).strip()
+                            period = f"{int(r['jaar'])}-{int(r['maand']):02d}"
+                            if (pid, period) in existing_keys:
+                                continue
+                            if pid not in roworder_map:
+                                roworder_map[pid] = next_row_order
+                                next_row_order += 1
+                            add_rows.append(
+                                {
+                                    "Period": period,
+                                    "PeriodOrder": int(r["jaar"]) * 100 + int(r["maand"]),
+                                    "RowLabel": f"Project-ID: {pid}",
+                                    "RowOrder": roworder_map[pid],
+                                    "RowType": "Project samenvatting",
+                                    "Aantal": int(r["Aantal"]) if pd.notna(r["Aantal"]) else 0,
+                                    "Kosten": 0,
+                                    "Waarde": None,
+                                    "Project-ID": pid,
+                                    "Inkooporder": None,
+                                    "InkooporderTermijnID": None,
+                                    "PO soort": pid[:2].upper() if pid else None,
+                                    "Project -Naam": planmatig_project_name_by_id.get(pid),
+                                    "Projectgroep": planmatig_project_group_by_id.get(pid),
+                                    "Budgethouder": planmatig_budgethouder_by_id.get(pid),
+                                    "Inkooporder omschrijving": None,
+                                    "Leveranciernaam": None,
+                                    "Inkooporder opdrachtbedrag": None,
+                                    "Termijnbedrag excl. btw": (
+                                        float(r["Termijnbedrag_excl_btw"])
+                                        if pd.notna(r["Termijnbedrag_excl_btw"])
+                                        else None
+                                    ),
+                                    "Totaal gefactureerd bedrag (termijnen)": None,
+                                    "Aantal termijnen": None,
+                                }
+                            )
+                        if add_rows:
+                            powerbi_plan_project_df = pd.concat(
+                                [powerbi_plan_project_df, pd.DataFrame(add_rows)],
+                                ignore_index=True,
+                            )
+
+                        # Ensure totals row exists per project from termijnen source.
+                        existing_total_projects = set(
+                            powerbi_plan_project_df.loc[
+                                powerbi_plan_project_df["RowType"].eq("Project totaal"),
+                                "Project-ID",
+                            ]
+                            .dropna()
+                            .astype(str)
+                            .str.strip()
+                            .tolist()
+                        )
+                        add_total_rows: list[dict[str, Any]] = []
+                        for _, r in project_amounts.iterrows():
+                            pid = str(r["Project-ID_koppeling"]).strip()
+                            if not pid or pid in existing_total_projects:
+                                continue
+                            if pid not in roworder_map:
+                                roworder_map[pid] = next_row_order
+                                next_row_order += 1
+                            add_total_rows.append(
+                                {
+                                    "Period": "Totaal",
+                                    "PeriodOrder": 999999,
+                                    "RowLabel": f"Project-ID: {pid}",
+                                    "RowOrder": roworder_map[pid],
+                                    "RowType": "Project totaal",
+                                    "Aantal": int(r["Aantal_orders"]) if pd.notna(r["Aantal_orders"]) else 0,
+                                    "Kosten": 0,
+                                    "Waarde": None,
+                                    "Project-ID": pid,
+                                    "Inkooporder": None,
+                                    "InkooporderTermijnID": None,
+                                    "PO soort": pid[:2].upper() if pid else None,
+                                    "Project -Naam": planmatig_project_name_by_id.get(pid),
+                                    "Projectgroep": planmatig_project_group_by_id.get(pid),
+                                    "Budgethouder": planmatig_budgethouder_by_id.get(pid),
+                                    "Inkooporder omschrijving": None,
+                                    "Leveranciernaam": None,
+                                    "Inkooporder opdrachtbedrag": (
+                                        float(r["Inkooporder_opdrachtbedrag"])
+                                        if pd.notna(r["Inkooporder_opdrachtbedrag"])
+                                        else None
+                                    ),
+                                    "Termijnbedrag excl. btw": (
+                                        float(r["Termijnbedrag_totaal"])
+                                        if pd.notna(r["Termijnbedrag_totaal"])
+                                        else None
+                                    ),
+                                    "Totaal gefactureerd bedrag (termijnen)": None,
+                                    "Aantal termijnen": None,
+                                }
+                            )
+                        if add_total_rows:
+                            powerbi_plan_project_df = pd.concat(
+                                [powerbi_plan_project_df, pd.DataFrame(add_total_rows)],
+                                ignore_index=True,
+                            )
+
+                        # Show opdrachtbedrag only on Project totaal rows.
+                        amount_by_project = {
+                            str(r["Project-ID_koppeling"]).strip(): r["Inkooporder_opdrachtbedrag"]
+                            for _, r in project_amounts.iterrows()
+                        }
+                        term_total_by_project = {
+                            str(r["Project-ID_koppeling"]).strip(): r["Termijnbedrag_totaal"]
+                            for _, r in project_amounts.iterrows()
+                        }
+                        powerbi_plan_project_df["Project-ID"] = (
+                            powerbi_plan_project_df["Project-ID"].astype(str).str.strip()
+                        )
+                        summary_rows_mask = powerbi_plan_project_df["RowType"].eq("Project samenvatting")
+                        total_rows_mask = powerbi_plan_project_df["RowType"].eq("Project totaal")
+                        powerbi_plan_project_df.loc[summary_rows_mask, "Inkooporder opdrachtbedrag"] = None
+                        powerbi_plan_project_df.loc[total_rows_mask, "Inkooporder opdrachtbedrag"] = (
+                            powerbi_plan_project_df.loc[total_rows_mask, "Project-ID"]
+                            .map(lambda pid: amount_by_project.get(str(pid).strip()))
+                        )
+                        powerbi_plan_project_df.loc[total_rows_mask, "Inkooporder opdrachtbedrag"] = pd.to_numeric(
+                            powerbi_plan_project_df.loc[total_rows_mask, "Inkooporder opdrachtbedrag"],
+                            errors="coerce",
+                        )
+
+                        # Make monthly termijn amount source-driven per project+period.
+                        monthly_map = {
+                            (str(r["Project-ID_koppeling"]).strip(), f"{int(r['jaar'])}-{int(r['maand']):02d}"): r["Termijnbedrag_excl_btw"]
+                            for _, r in monthly.iterrows()
+                        }
+                        powerbi_plan_project_df.loc[summary_rows_mask, "Termijnbedrag excl. btw"] = (
+                            powerbi_plan_project_df.loc[summary_rows_mask]
+                            .apply(
+                                lambda r: (
+                                    float(monthly_map.get((str(r["Project-ID"]).strip(), str(r["Period"]).strip())))
+                                    if pd.notna(monthly_map.get((str(r["Project-ID"]).strip(), str(r["Period"]).strip())))
+                                    else r.get("Termijnbedrag excl. btw")
+                                ),
+                                axis=1,
+                            )
+                        )
+                        powerbi_plan_project_df.loc[total_rows_mask, "Termijnbedrag excl. btw"] = (
+                            powerbi_plan_project_df.loc[total_rows_mask, "Project-ID"]
+                            .map(lambda pid: term_total_by_project.get(str(pid).strip()))
+                        )
+                        powerbi_plan_project_df.loc[total_rows_mask, "Termijnbedrag excl. btw"] = (
+                            pd.to_numeric(
+                                powerbi_plan_project_df.loc[total_rows_mask, "Termijnbedrag excl. btw"],
+                                errors="coerce",
+                            )
+                        )
+
+            # User request: keep these two columns out of project-level tab.
+            project_cols = [
+                c for c in cols
+                if c not in {
+                    "Aantal",
+                    "Btw Hoog",
+                    "Btw Laag",
+                    "Termijnbedrag incl. btw",
+                    "Totaal gefactureerd bedrag (termijnen)",
+                    "Aantal termijnen",
+                }
+            ]
+            termijnen_cols = [
+                c for c in cols
+                if c not in {"Aantal termijnen"}
+            ]
+            powerbi_plan_project_df = powerbi_plan_project_df.reindex(columns=project_cols)
+            powerbi_plan_termijnen_df = powerbi_plan_termijnen_df.reindex(columns=termijnen_cols)
+
+            powerbi_plan_project_df.to_excel(
                 writer,
-                sheet_name=_planmatig_sheet_name("per_inkooporder"),
+                sheet_name="overzicht_PowerBI_planmatig",
                 index=False,
             )
-            if monthly_summaries_planmatig:
-                for base_name, summary_df in monthly_summaries_planmatig.items():
-                    summary_df.to_excel(
-                        writer,
-                        sheet_name=_planmatig_sheet_name(base_name),
-                        index=False,
-                    )
-            if overview_table_planmatig is not None and not overview_table_planmatig.empty:
-                plan_overview_sheet = f"overzicht_planmatig_{cfg.overview_year}"[:31]
-                overview_table_planmatig.to_excel(
-                    writer,
-                    sheet_name=plan_overview_sheet,
-                    index=True,
-                )
-                try:
-                    powerbi_plan_df = overview_to_powerbi_long(
-                        overview_table_planmatig,
-                        include_reparatie_extras=False,
-                    )
-                    # Project-ID als identifier toevoegen voor matching in Power BI.
-                    powerbi_plan_df = append_planmatig_project_id_rows(
-                        powerbi_plan_df,
-                        df_planmatig,
-                        cfg.overview_year,
-                    )
-                    if "Project-ID" not in powerbi_plan_df.columns:
-                        powerbi_plan_df["Project-ID"] = None
-                    if not powerbi_plan_df.empty:
-                        cols = [
-                            "Period", "PeriodOrder", "RowLabel", "RowOrder",
-                            "Aantal", "Kosten", "Waarde", "Project-ID",
-                        ]
-                        for c in cols:
-                            if c not in powerbi_plan_df.columns:
-                                powerbi_plan_df[c] = None
-                        powerbi_plan_df = powerbi_plan_df[cols]
-                        powerbi_plan_df.to_excel(
-                            writer,
-                            sheet_name="overzicht_PowerBI_planmatig",
-                            index=False,
-                        )
-                except Exception as e_plan:
-                    print(f"[DEBUG] overzicht_PowerBI_planmatig write failed: {e_plan}")
-                    import traceback
-                    traceback.print_exc()
+            powerbi_plan_termijnen_df.to_excel(
+                writer,
+                sheet_name="overzicht_PowerBI_termijnen",
+                index=False,
+            )
+        except Exception as e_plan:
+            print(f"[DEBUG] overzicht_PowerBI_planmatig write failed: {e_plan}")
+            import traceback
+            traceback.print_exc()
 
     # Copy-paste (last step): append kasstroom rows to overzicht_PowerBI after file is written
     if overview_table is not None and not overview_table.empty and cfg.kasstroom_rel_path is not None:
@@ -2307,219 +3218,6 @@ def write_report(
     return output_path
 
 
-def _make_year_month_label(year_col: str, month_col: str, df: pd.DataFrame) -> pd.Series:
-    return (
-        df[year_col].astype("Int64").astype(str)
-        + "-"
-        + df[month_col].astype("Int64").astype(str).str.zfill(2)
-    )
-
-
-def _overview_table_for_html(overview_table: pd.DataFrame) -> pd.DataFrame:
-    """Format overview table for HTML: numbers as strings, cost rows as €, avg rows as whole numbers."""
-    out = overview_table.copy()
-    cost_rows_eur = (
-        "Kosten gefactureerde inkooporders",
-        "Kosten inkooporders uit 2025",
-        "Prognose kosten 2026",
-        "Bijgestelde prognose kosten 2026",
-        "Werkelijk kosten 2026",
-        "Verschil kosten (werkelijk - prognose 2026)",
-    )
-    avg_rows = (
-        "Gem. kosten per opdracht (uit 2025)",
-        "Prognose gem. kosten p/o 2026",
-        "Werkelijk gem. kosten p/o 2026",
-        "Verschil prog - werk. gem. kosten p/o 2026",
-        "Verschil gem. kosten (werkelijk - prognose 2026)",
-    )
-    for lbl in out.index:
-        for c in out.columns:
-            val = out.at[lbl, c]
-            if isinstance(val, (int, float)) and pd.notna(val):
-                if lbl in cost_rows_eur:
-                    s = f"{int(round(val)):,}".replace(",", ".")
-                    out.at[lbl, c] = f"€ {s}"
-                elif lbl in avg_rows:
-                    s = f"{int(round(val)):,}".replace(",", ".")
-                    out.at[lbl, c] = s
-                else:
-                    out.at[lbl, c] = str(int(val))
-    return out
-
-
-def _overview_table_html_with_sections(overview_display: pd.DataFrame) -> str:
-    """Build overview table HTML met lichte sectie-achtergronden (zoals in screenshot)."""
-    cols = list(overview_display.columns)
-    parts: list[str] = []
-    parts.append("<table class='overview-table'>")
-    parts.append("<thead><tr>")
-    parts.append("<th></th>")
-    for c in cols:
-        parts.append(f"<th>{_escape_html(str(c))}</th>")
-    parts.append("</tr></thead><tbody>")
-    for idx, label in enumerate(overview_display.index):
-        row_label = str(label).strip()
-        # Secties: duidelijke blokken met rand bovenaan
-        #  0-4   : basis
-        #  5-12  : Herkomst / inkooporders naar maand
-        #  13-16 : Historisch / 2025 referentie
-        #  17-22 : Prognose
-        if 5 <= idx <= 12:
-            row_class = "sec-flow"
-            if idx == 5:
-                row_class += " sec-flow-start"
-        elif 13 <= idx <= 16:
-            row_class = "sec-hist"
-            if idx == 13:
-                row_class += " sec-hist-start"
-        elif 17 <= idx <= 22:
-            row_class = "sec-prog"
-            if idx == 17:
-                row_class += " sec-prog-start"
-        else:
-            row_class = ""
-        class_attr = f" class='{row_class}'" if row_class else ""
-        parts.append(f"<tr{class_attr}>")
-        parts.append(f"<td>{_escape_html(row_label)}</td>")
-        row = overview_display.iloc[idx]
-        for c in cols:
-            val = row[c]
-            parts.append(f"<td>{_escape_html(str(val))}</td>")
-        parts.append("</tr>")
-    parts.append("</tbody></table>")
-    return "\n".join(parts)
-
-
-def _escape_html(s: str) -> str:
-    return (
-        s.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-    )
-
-
-def write_html_dashboard(
-    df: pd.DataFrame,
-    monthly_summaries: dict[str, pd.DataFrame],
-    overview_table: pd.DataFrame,
-    cfg: Config,
-) -> Path:
-    html_path = cfg.base_dir / cfg.output_html_rel_path
-    html_path.parent.mkdir(parents=True, exist_ok=True)
-
-    parts: list[str] = []
-    parts.append("<!DOCTYPE html>")
-    parts.append("<html lang='nl'>")
-    parts.append("<head>")
-    parts.append("<meta charset='utf-8'/>")
-    parts.append("<meta name='viewport' content='width=device-width, initial-scale=1'/>")
-    parts.append("<title>Inkooporders onderhoud - rapport</title>")
-    parts.append("<style>")
-    parts.append(":root{--bg-page:#f0f2f5;--bg-card:#fff;--accent:#1e5f8a;--accent-light:#2d7ab5;--header-bg:#1e5f8a;--header-fg:#fff;--row-label-bg:#f8f9fa;--border:#dee2e6;--text:#212529;--totaal-bg:#e8f4fc;--striped:#f8fafc;--font-sans:'Segoe UI',system-ui,sans-serif;--radius:8px;--shadow:0 2px 8px rgba(0,0,0,.06);}")
-    parts.append("*{box-sizing:border-box;} body{font-family:var(--font-sans);background:var(--bg-page);color:var(--text);line-height:1.5;margin:0;padding:2rem 1rem 3rem;} .dashboard-container{max-width:1200px;margin:0 auto;} h1{font-size:1.75rem;font-weight:700;color:var(--accent);margin:0 0 .5rem;} h2{font-size:1.25rem;font-weight:600;margin:2.5rem 0 1rem;padding-bottom:.35rem;border-bottom:2px solid var(--accent);} h2:first-of-type{margin-top:1.5rem;} hr{border:none;border-top:1px solid var(--border);margin:2rem 0;} .table-wrapper{overflow-x:auto;margin:1rem 0 2rem;border-radius:var(--radius);box-shadow:var(--shadow);background:var(--bg-card);} table.overview-table{width:100%;border-collapse:collapse;font-size:.9rem;min-width:520px;} table.overview-table th,table.overview-table td{padding:.6rem .85rem;text-align:right;border-bottom:1px solid var(--border);} table.overview-table th:first-child,table.overview-table td:first-child{text-align:left;font-weight:600;background:var(--row-label-bg);position:sticky;left:0;z-index:1;min-width:280px;} table.overview-table thead th{background:var(--header-bg);color:var(--header-fg);font-weight:600;} table.overview-table thead th:first-child{border-radius:var(--radius) 0 0 0;} table.overview-table tbody tr:hover{background:var(--striped);} table.overview-table tbody tr:hover td:first-child{background:#eef1f4;} table.overview-table tbody tr:nth-child(even) td{background:rgba(248,250,252,.6);} table.overview-table tbody tr:nth-child(even) td:first-child{background:#eef1f4;} table.overview-table td:last-child{background:var(--totaal-bg);font-weight:600;} table.overview-table tbody tr:nth-child(even) td:last-child{background:#dceef9;} table.overview-table thead th:last-child{background:var(--accent-light);border-radius:0 var(--radius) 0 0;} table.overview-table tbody tr:last-child td:first-child{border-radius:0 0 0 var(--radius);} table.overview-table tbody tr:last-child td:last-child{border-radius:0 0 var(--radius) 0;} table.overview-table tbody tr.sec-flow td{background:#e2e8f0;} table.overview-table tbody tr.sec-flow td:first-child{background:#d4dce8;} table.overview-table tbody tr.sec-flow-start td{border-top:3px solid #1e5f8a;} table.overview-table tbody tr.sec-hist td{background:#e0e0e0;} table.overview-table tbody tr.sec-hist td:first-child{background:#d0d0d0;} table.overview-table tbody tr.sec-hist-start td{border-top:3px solid #546e7a;} table.overview-table tbody tr.sec-prog td{background:#bbdefb;} table.overview-table tbody tr.sec-prog td:first-child{background:#90caf9;} table.overview-table tbody tr.sec-prog-start td{border-top:3px solid #1565c0;} .section-overview{margin-bottom:2rem;} .plotly-graph-div{margin:1rem 0;border-radius:var(--radius);}")
-    parts.append("</style>")
-    parts.append("</head>")
-    parts.append("<body>")
-    parts.append("<div class='dashboard-container'>")
-    parts.append("<h1>Inkooporders onderhoud – maandrapport</h1>")
-    if overview_table is not None and not overview_table.empty:
-        parts.append(f"<section class='section-overview'><h2 id='overzicht'>Samenvattende tabel voor {cfg.overview_year}</h2>")
-        overview_display = _overview_table_for_html(overview_table)
-        parts.append("<div class='table-wrapper'>")
-        parts.append(_overview_table_html_with_sections(overview_display))
-        parts.append("</div></section>")
-        parts.append("<hr/>")
-
-    # 1) Grootboek per maand (datum)
-    per_maand_datum = monthly_summaries.get("per_maand_datum")
-    if per_maand_datum is not None and not per_maand_datum.empty:
-        df_m = per_maand_datum.copy()
-        df_m["jaar_maand"] = _make_year_month_label("jaar_datum", "maand_datum", df_m)
-
-        fig1 = px.bar(
-            df_m,
-            x="jaar_maand",
-            y="aantal_inkooporders_grootboek",
-            title="Aantal inkooporders per maand (grootboek datum)",
-            labels={"jaar_maand": "Jaar-maand", "aantal_inkooporders_grootboek": "Aantal inkooporders"},
-        )
-        fig2 = px.bar(
-            df_m,
-            x="jaar_maand",
-            y="totale_kosten_incl_btw_grootboek",
-            title="Totale kosten incl. BTW per maand (grootboek datum)",
-            labels={
-                "jaar_maand": "Jaar-maand",
-                "totale_kosten_incl_btw_grootboek": "Kosten incl. BTW",
-            },
-        )
-
-        parts.append("<h2>Per maand volgens grootboek (datum)</h2>")
-        parts.append(fig1.to_html(full_html=False, include_plotlyjs="cdn"))
-        parts.append(fig2.to_html(full_html=False, include_plotlyjs=False))
-
-    # 2) ERP per maand (begindatum)
-    per_maand_begindatum = monthly_summaries.get("per_maand_begindatum")
-    if per_maand_begindatum is not None and not per_maand_begindatum.empty:
-        df_b = per_maand_begindatum.copy()
-        df_b["jaar_maand"] = _make_year_month_label("jaar_begindatum", "maand_begindatum", df_b)
-
-        fig3 = px.bar(
-            df_b,
-            x="jaar_maand",
-            y="aantal_inkooporders_erp",
-            title="Aantal inkooporders per maand (ERP begindatum)",
-            labels={"jaar_maand": "Jaar-maand", "aantal_inkooporders_erp": "Aantal inkooporders"},
-        )
-        fig4 = px.bar(
-            df_b,
-            x="jaar_maand",
-            y="totale_kosten_incl_btw_op_basis_van_erp_maand",
-            title="Totale kosten incl. BTW per maand (op basis van ERP begindatum)",
-            labels={
-                "jaar_maand": "Jaar-maand",
-                "totale_kosten_incl_btw_op_basis_van_erp_maand": "Kosten incl. BTW",
-            },
-        )
-
-        parts.append("<h2>Per maand volgens ERP (begindatum)</h2>")
-        parts.append(fig3.to_html(full_html=False, include_plotlyjs=False))
-        parts.append(fig4.to_html(full_html=False, include_plotlyjs=False))
-
-    # 3) Kruistabel: wanneer gegeven vs wanneer betaald
-    kruis = monthly_summaries.get("kruistabel_begindatum_vs_datum")
-    if kruis is not None and not kruis.empty:
-        df_k = kruis.copy()
-        df_k["maand_gegeven"] = _make_year_month_label("jaar_begindatum", "maand_begindatum", df_k)
-        df_k["maand_betaald"] = _make_year_month_label("jaar_datum", "maand_datum", df_k)
-
-        heat = px.density_heatmap(
-            df_k,
-            x="maand_betaald",
-            y="maand_gegeven",
-            z="totale_kosten_incl_btw",
-            title="Kostenmatrix: maand gegeven (ERP) vs maand geboekt (grootboek)",
-            labels={
-                "maand_betaald": "Maand geboekt (grootboek)",
-                "maand_gegeven": "Maand gegeven (ERP begindatum)",
-                "totale_kosten_incl_btw": "Kosten incl. BTW",
-            },
-            color_continuous_scale="Blues",
-        )
-
-        parts.append("<h2>Relatie tussen ordermaand en betaalmaand</h2>")
-        parts.append(heat.to_html(full_html=False, include_plotlyjs=False))
-
-    parts.append("</div>")
-    parts.append("</body>")
-    parts.append("</html>")
-
-    html_path.write_text("\n".join(parts), encoding="utf-8")
-    return html_path
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
@@ -2567,6 +3265,14 @@ def parse_args() -> argparse.Namespace:
             "Standaard is het pad uit de configuratie."
         ),
     )
+    parser.add_argument(
+        "--planmatig-termijnen",
+        type=str,
+        help=(
+            "Optioneel: pad naar het planmatig inkoopordertermijnen Excel-bestand. "
+            "Standaard is het pad uit de configuratie."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -2584,6 +3290,8 @@ def main() -> None:
         cfg.planmatig_grootboek_rel_path = Path(args.planmatig_grootboek)
     if args.planmatig_inkooporders:
         cfg.planmatig_inkooporders_rel_path = Path(args.planmatig_inkooporders)
+    if args.planmatig_termijnen:
+        cfg.planmatig_termijnen_rel_path = Path(args.planmatig_termijnen)
 
     print("Lees reparatie grootboek...")
     df_rep = load_reparatie_grootboek(cfg)
@@ -2599,7 +3307,6 @@ def main() -> None:
     print("Koppel reparatie-inkooporders aan ERP-dump...")
     df_final = merge_reparatie_with_erp(df_rep, df_erp)
 
-    monthly_summaries = build_monthly_summaries(df_final)
     overview_table = build_year_overview_table(
         df_final, cfg.overview_year, df_erp=df_erp
     )
@@ -2619,31 +3326,30 @@ def main() -> None:
 
     print("Koppel planmatig-inkooporders aan planmatig lijst...")
     df_planmatig_final = merge_reparatie_with_erp(df_planmatig_rep, df_planmatig_erp)
-    monthly_summaries_planmatig = build_monthly_summaries(df_planmatig_final)
-    overview_table_planmatig = build_year_overview_table(
-        df_planmatig_final, cfg.overview_year, df_erp=df_planmatig_erp
+
+    print("Lees planmatig inkoopordertermijnen...")
+    df_planmatig_termijnen = load_planmatig_inkoopordertermijnen(cfg)
+    print(f"Aantal rijen in planmatig inkoopordertermijnen: {len(df_planmatig_termijnen)}")
+    print(
+        f"Unieke inkooporder_nr in planmatig inkoopordertermijnen: "
+        f"{df_planmatig_termijnen['inkooporder_nr'].nunique()}"
     )
-    overview_table_planmatig = _trim_planmatig_overview_table(
-        overview_table_planmatig,
-        cfg.planmatig_overview_rows,
+
+    print("Verrijk planmatig met termijneninformatie...")
+    df_planmatig_final = merge_planmatig_with_termijnen(
+        df_planmatig_final,
+        df_planmatig_termijnen,
     )
 
     print("Schrijf rapport naar Excel...")
     output_path = write_report(
-        df_final,
-        monthly_summaries,
         overview_table,
         df_erp,
         cfg,
         df_planmatig=df_planmatig_final,
-        monthly_summaries_planmatig=monthly_summaries_planmatig,
-        overview_table_planmatig=overview_table_planmatig,
+        df_planmatig_termijnen=df_planmatig_termijnen,
     )
     print(f"Rapport geschreven naar: {output_path}")
-
-    print("Schrijf HTML-dashboard...")
-    html_path = write_html_dashboard(df_final, monthly_summaries, overview_table, cfg)
-    print(f"HTML-dashboard geschreven naar: {html_path}")
 
 
 if __name__ == "__main__":
